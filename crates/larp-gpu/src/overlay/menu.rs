@@ -1,4 +1,4 @@
-//! bandaid, `LARP_MENU=imgui` (off by default): the settings menu drawn with Dear ImGui (`larp-imgui`) in place
+//! larp-Tepes, `LARP_MENU=imgui` (off by default): the settings menu drawn with Dear ImGui (`larp-imgui`) in place
 //! of the text panel in the middle: slanted tabs between the shoulder buttons' caps, a sliding light on the row
 //! and the tab shown, switches and value pickers, all animated, over a see-through plate. Not on an HDR output
 //! (the text panel stays there), nor on a back buffer of a format other than 8- or 10-bit UNORM.

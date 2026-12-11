@@ -25,8 +25,8 @@
 //! threads from waiting on the working set's lock for long.
 //!
 //! `LARP_DRIVER_CACHE_TRIM`: seconds between looks; `1` for larp-dilih's
-//! [`DEFAULT_EVERY`]; unset or 0 for none (bandaid: off by default).
-//! bandaid: from larp-dilih 1.1 (`crates/larp-gpu/src/drivercache.rs`, its own work, GPL-3.0-or-later).
+//! [`DEFAULT_EVERY`]; unset or 0 for none (larp-Tepes: off by default).
+//! larp-Tepes: from larp-dilih 1.1 (`crates/larp-gpu/src/drivercache.rs`, its own work, GPL-3.0-or-later).
 
 use std::time::Duration;
 

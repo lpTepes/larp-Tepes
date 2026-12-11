@@ -848,6 +848,12 @@ struct Structure {
     top: bool,
     /// Built with `ALLOW_UPDATE`.
     updatable: bool,
+    /// Host build flags (without `PERFORM_UPDATE`) used when this structure was built, checked
+    /// before permitting an in-place `PERFORM_UPDATE` (larp #5464, VODKA).
+    build_flags: u32,
+    /// Stable signature of the geometry/instance layout used when this structure was built, checked
+    /// before permitting an in-place `PERFORM_UPDATE` (larp #5464, VODKA).
+    geom_sig: u64,
     /// A top level: the bottom levels alive when it was built (what its instances may name).
     holds: Option<Arc<Holds>>,
     /// A bottom level's copy of its positions, a top level's instance
@@ -1182,6 +1188,7 @@ pub(crate) fn structure(list: &HostList, title: Option<u64>, hash: &str, view: u
         });
         return None;
     };
+    list.note_rt_read();
     let pool = ready.copies.gpu;
     if let Some(title) = title
         && let Some(s) = map().as_ref().and_then(|m| m.get(&title)).filter(|s| s.top)
@@ -1589,7 +1596,28 @@ fn range_at(dest: u64) -> Option<(ID3D12Resource, u64, Option<(Arc<Sparse>, u64)
 /// acceleration structure invalidates its contents). Else refused, counted, and the record at
 /// `dest` ends (the title's structure there is not built); refused too where no heap memory can
 /// be had for the span (counted by `crate::sparse`). `what`: the kind of call, for the line.
-fn placed(dest: u64, need: u64, what: &'static str) -> Option<(ID3D12Resource, Option<Arc<Span>>)> {
+enum Placement {
+    Block(ID3D12Resource, Option<Arc<Span>>),
+    Slab,
+}
+
+/// A bottom level whose host size passes the range the title gave it (a copy then an update
+/// at the same address and size, issue 158) lives in a slab; its top level's instance
+/// translation resolves the title address to the host's. A top level still has to fit.
+fn needs_blas_slab(top: bool, range: u64, need: u64) -> bool {
+    !top && range != 0 && need > range
+}
+
+#[cfg(test)]
+#[test]
+fn oversized_blas_uses_slab_only_for_a_valid_short_allocation() {
+    assert!(needs_blas_slab(false, 39_168, 62_848));
+    assert!(!needs_blas_slab(false, 62_848, 62_848));
+    assert!(!needs_blas_slab(false, 0, 62_848));
+    assert!(!needs_blas_slab(true, 39_168, 62_848));
+}
+
+fn placed(dest: u64, need: u64, top: bool, what: &'static str) -> Option<Placement> {
     let refuse = |why: Option<usize>| {
         if let Some(why) = why {
             C[why].fetch_add(1, Ordering::Relaxed);
@@ -1599,6 +1627,7 @@ fn placed(dest: u64, need: u64, what: &'static str) -> Option<(ID3D12Resource, O
     };
     match range_at(dest) {
         None | Some((_, 0, _)) => refuse(Some(C_UNPLACED)),
+        Some((_, range, _)) if needs_blas_slab(top, range, need) => Some(Placement::Slab),
         Some((_, range, _)) if need > range => {
             static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             if SAID.fetch_add(1, Ordering::Relaxed) < 8 {
@@ -1613,9 +1642,9 @@ fn placed(dest: u64, need: u64, what: &'static str) -> Option<(ID3D12Resource, O
             }
             refuse(Some(C_LARGER))
         }
-        Some((block, _, None)) => Some((block, None)),
+        Some((block, _, None)) => Some(Placement::Block(block, None)),
         Some((block, _, Some((sparse, at)))) => match sparse.span(at, need) {
-            Some(span) => Some((block, Some(Arc::new(span)))),
+            Some(span) => Some(Placement::Block(block, Some(Arc::new(span)))),
             None => refuse(None),
         },
     }
@@ -1830,6 +1859,7 @@ pub(crate) fn heap_structures(list: &HostList, hash: &str) -> bool {
         count(hash, P_DROPPED);
         return false;
     }
+    list.note_rt_read();
     H[H_DISPATCHES].fetch_add(1, Ordering::Relaxed);
     // A slot the title wrote with another view since is let go of here.
     let entries: Vec<(u64, u64)> = heap_slots()
@@ -2066,10 +2096,12 @@ pub(crate) fn built(list: usize, count: u32, descs: *const u8) {
                 None if job.flags & 0x20 != 0 => (job.info.ResultDataMaxSizeInBytes, "an update with no structure, a full build"),
                 None => (job.info.ResultDataMaxSizeInBytes, "a build"),
             };
-            let Some((block, span)) = placed(dest, need, what) else { continue };
+            let Some(placement) = placed(dest, need, job.top, what) else { continue };
             let Some(scratch) = title_scratch(dest, scratches[i as usize], &scratches) else { continue };
-            job.block = Some(block);
-            job.span = span.map(|s| (s, need));
+            if let Placement::Block(block, span) = placement {
+                job.block = Some(block);
+                job.span = span.map(|s| (s, need));
+            }
             job.scratch = Some(scratch);
             jobs.push(job);
         }
@@ -2222,6 +2254,8 @@ fn reuse(dest: u64, hit: cache::Hit) {
             span: None,
             top: false,
             updatable: false,
+            build_flags: 0,
+            geom_sig: 0,
             holds: None,
             range,
             ranges: None,
@@ -2271,16 +2305,26 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
                 n
             })
             .flatten();
-        (compact, compact.unwrap_or(from.size))
+        (compact, compact.unwrap_or(from.size), from.top)
     });
-    let Some((compact, size)) = sized else {
+    let Some((compact, size, source_top)) = sized else {
         C[C_COPY_WITHOUT].fetch_add(1, Ordering::Relaxed);
         map().as_mut().and_then(|m| gone(m, dest));
         return;
     };
     // At the destination, in its block, when it fits the range the title gave it.
-    let Some((block, span)) = placed(dest, size, if compact.is_some() { "a compaction copy" } else { "a copy" }) else {
+    let Some(placement) = placed(dest, size, source_top, if compact.is_some() { "a compaction copy" } else { "a copy" }) else {
         return;
+    };
+    let (block, gpu_at, span, new_lease) = match placement {
+        Placement::Block(block, span) => (block, dest, span, None),
+        Placement::Slab => {
+            let Some(lease) = Lease::take(size).map(Arc::new) else {
+                map().as_mut().and_then(|m| gone(m, dest));
+                return;
+            };
+            (lease.resource.clone(), lease.gpu, None, Some(lease))
+        }
     };
     let done = crate::list::with_recording(list as crate::object::This, |l, state| {
         let mut m = map();
@@ -2291,6 +2335,7 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
             return;
         };
         let (from_gpu, top, holds) = (from.gpu, from.top, from.holds.clone());
+        let (build_flags, geom_sig) = (from.build_flags, from.geom_sig);
         // A compacted structure takes updates as its source did (D3D12 keeps in it what an
         // update needs while ALLOW_UPDATE is set, and an update's output needs its input's
         // bytes: the title updates it in place, in the range of the compacted size) and is not
@@ -2305,12 +2350,16 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
             C[C_COMPACTED_TO].fetch_add(n, Ordering::Relaxed);
         }
         let (from_resource, from_span) = (from.resource.clone(), from.span.clone());
+        let from_lease = from.lease.clone();
         let (from_range, ranges) = (from.range.clone(), from.ranges.clone());
         let Ok(l4) = l.list.cast::<ID3D12GraphicsCommandList4>() else {
             gone(m, dest);
             return;
         };
-        let (resource, gpu) = (block, dest);
+        let (resource, gpu) = (block, gpu_at);
+        for held in from_lease.iter().chain(new_lease.iter()) {
+            l.hold(Box::new(held.clone()));
+        }
         // The copy's positions: the destination's own range again where it holds them, else a
         // new one.
         let fits = |s: &Structure| s.range.as_ref().zip(from_range.as_ref()).is_some_and(|(d, f)| d.len >= f.len);
@@ -2329,6 +2378,7 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
             D3D12_RAYTRACING_ACCELERATION_STRUCTURE_COPY_MODE_CLONE
         };
         // SAFETY: an open list; both structures live while the list holds them.
+        l.note_rt_write();
         unsafe {
             l4.ResourceBarrier(&[uav_barrier_for(&from_resource)]);
             l4.CopyRaytracingAccelerationStructure(gpu, from_gpu, how);
@@ -2369,10 +2419,12 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
                 resource,
                 gpu,
                 size,
-                lease: None,
+                lease: new_lease.clone(),
                 span,
                 top,
                 updatable,
+                build_flags,
+                geom_sig,
                 holds,
                 range,
                 ranges,
@@ -3186,10 +3238,15 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
             let mapped = map()
                 .as_ref()
                 .and_then(|m| m.get(&job.dest))
-                .map(|s| (s.top, s.updatable, s.size, s.resource.clone(), s.gpu, s.lease.clone()));
+                .map(|s| (s.top, s.updatable, s.size, s.resource.clone(), s.gpu, s.lease.clone(), s.build_flags, s.geom_sig));
             let mut flags = job.flags;
+            let geom_sig = geom_signature(job.top, job.count, &job.geometries);
             let update = flags & 0x20 != 0;
-            if update && !mapped.as_ref().is_some_and(|s| s.0 == job.top && s.1) {
+            if update
+                && !mapped
+                    .as_ref()
+                    .is_some_and(|s| update_compatible((s.0, s.1, s.6, s.7), job.top, flags, geom_sig))
+            {
                 C[C_UPDATE_WITHOUT].fetch_add(1, Ordering::Relaxed);
                 flags &= !0x20;
             }
@@ -3321,8 +3378,13 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
             if updating && m.get(&job.dest).is_some_and(Structure::resized) {
                 C[C_UPDATE_RESIZED].fetch_add(1, Ordering::Relaxed);
             }
-            let (compacted, updated) =
-                if updating { (m.get(&job.dest).and_then(|s| s.compacted.clone()), slot) } else { (slot, None) };
+            let (compacted, updated, prev_compactable) = if updating {
+                let prev = m.get(&job.dest);
+                (prev.and_then(|s| s.compacted.clone()), slot, prev.is_some_and(|s| s.compactable))
+            } else {
+                (slot, None, false)
+            };
+            let stored_compactable = compactable_after_build(flags, updating, prev_compactable);
             put(
                 m,
                 job.dest,
@@ -3334,10 +3396,12 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
                     span,
                     top: job.top,
                     updatable: flags & 0x1 != 0,
+                    build_flags: flags & !0x20,
+                    geom_sig,
                     holds,
                     range,
                     ranges,
-                    compactable,
+                    compactable: stored_compactable,
                     compacted,
                     updated,
                 },
@@ -3428,6 +3492,7 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
     }
     // SAFETY: an open list; the post-build buffer is new, in the common state.
     unsafe { l4.ResourceBarrier(&before) };
+    l.note_rt_write();
     l.used_pipeline("[layer: host ray-tracing builds]");
     // The copies of the positions, from what the builds read.
     if !writes.is_empty() {
@@ -3462,6 +3527,45 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
     }
     drop(jobs);
     passes
+}
+
+/// Checks whether an existing structure `(top, updatable, build_flags, geom_sig)` can legally be
+/// updated in place with `PERFORM_UPDATE` (`flags` and `geom_sig`; larp #5464).
+#[inline]
+fn update_compatible(existing: (bool, bool, u32, u64), top: bool, flags: u32, geom_sig: u64) -> bool {
+    // Preserve compatibility with the in-place ALLOW_COMPACTION strip below (`flags &= !ALLOW_COMPACTION`).
+    let mask = !(0x20 | ALLOW_COMPACTION);
+    existing.0 == top && existing.1 && (existing.2 & mask) == (flags & mask) && existing.3 == geom_sig
+}
+
+/// Stable signature of an RT structure's geometry/instance layout for validating in-place
+/// `PERFORM_UPDATE` compatibility (larp #5464).
+fn geom_signature(top: bool, count: u32, geometries: &[D3D12_RAYTRACING_GEOMETRY_DESC]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    top.hash(&mut h);
+    count.hash(&mut h);
+    if !top {
+        geometries.len().hash(&mut h);
+        for d in geometries {
+            d.Type.0.hash(&mut h);
+            d.Flags.0.hash(&mut h);
+            if d.Type == D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES {
+                // SAFETY: `d.Type` is `D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES`.
+                let t = unsafe { d.Anonymous.Triangles };
+                t.VertexFormat.0.hash(&mut h);
+                t.VertexCount.hash(&mut h);
+                t.IndexFormat.0.hash(&mut h);
+                t.IndexCount.hash(&mut h);
+                (t.Transform3x4 != 0).hash(&mut h);
+            } else if d.Type == D3D12_RAYTRACING_GEOMETRY_TYPE_PROCEDURAL_PRIMITIVE_AABBS {
+                // SAFETY: `d.Type` is `D3D12_RAYTRACING_GEOMETRY_TYPE_PROCEDURAL_PRIMITIVE_AABBS`.
+                let a = unsafe { d.Anonymous.AABBs };
+                a.AABBCount.hash(&mut h);
+            }
+        }
+    }
+    h.finish()
 }
 
 /// D3D12's (and the title's build descriptions') `ALLOW_COMPACTION` build flag.
@@ -5099,6 +5203,14 @@ pub(crate) fn report(frames: f64) {
 // bandaid: host objects counted where they are made (`crate::parwaits::Made`).
 #[allow(unused_imports)]
 use crate::parwaits::Made as _;
+
+/// Whether a structure stays eligible for `COMPACT` copies after a build or in-place update (from VODKA
+/// v0.5.2, #66): an in-place update's D3D12 call has `ALLOW_COMPACTION` stripped, but the structure keeps the
+/// compactability of the full build it stands on; else the title's later compaction copy is refused as unflagged
+/// (cars vanishing when shot or crashed).
+fn compactable_after_build(flags: u32, updating: bool, prev_compactable: bool) -> bool {
+    flags & ALLOW_COMPACTION != 0 || (updating && prev_compactable)
+}
 
 #[cfg(test)]
 mod fast_trace_tests {

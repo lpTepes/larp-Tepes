@@ -1284,6 +1284,14 @@ pub(crate) fn writing(handle: u64) -> Writing {
     Writing(stripe)
 }
 
+/// The whole record at `handle` as four `u64` words: a key for the view it
+/// holds (VODKA's `byte_views`, `crate::draw`).
+#[inline]
+pub(crate) fn record_words(handle: u64) -> [u64; 4] {
+    // SAFETY: both arrays are 32 bytes and every bit pattern is valid.
+    unsafe { std::mem::transmute(read_record::<8>(handle)) }
+}
+
 /// The first `N` words of the record at `handle` (3: tag, index,
 /// generation; 8: a view's whole record), never parts of two writes
 /// ([`Stripe`]).

@@ -1,4 +1,4 @@
-//! bandaid (`LARP_HOT_COUNTERS=split`, off by default): counters the
+//! larp-Tepes (`LARP_HOT_COUNTERS=split`, off by default): counters the
 //! translating threads add to at every view they make, each kept in lanes on
 //! lines of their own, a thread adding to the lane it was given, so the
 //! threads do not pass one line between their cores. A report sums the

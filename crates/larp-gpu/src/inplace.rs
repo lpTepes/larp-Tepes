@@ -1,4 +1,4 @@
-//! bandaid, `LARP_INPLACE` (off by default): the fed graphics heap's copies read the title's
+//! larp-Tepes, `LARP_INPLACE` (off by default): the fed graphics heap's copies read the title's
 //! own memory where it lies, through the card's copy engine, instead of a processor copy of the bytes
 //! into upload memory first (`crate::heapfeed`'s take, about 14 ms a frame of title threads in a heavy scene for
 //! cache write-backs alone).

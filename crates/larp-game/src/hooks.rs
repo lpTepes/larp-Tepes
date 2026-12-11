@@ -1316,6 +1316,8 @@ pub struct Hooks {
     pub audio_mix_unlock: Option<AudioMixUnlock>,
     pub spatial_audio_init: Option<SpatialAudioInit>,
     pub first_person: Option<FirstPerson>,
+    pub population: Option<Population>,
+    pub lod_scale: Option<LodScale>,
     pub weather: Option<Weather>,
     pub output_budget_check: Option<OutputBudgetCheck>,
     /// Offsets in the image of `mov r8d, 10h` (`41 B8 10 00 00 00`), the
@@ -2051,6 +2053,39 @@ const HOOKS: &[Hooks] = &[Hooks {
         view_state: 0x507_3C20,
         view_mode_at: 0x98,
     }),
+    population: Some(Population {
+        // sub rsp, 48h; vmovaps [rsp+30h], xmm7.
+        ped_desired_scale: Function {
+            rva: 0x4_0580,
+            entry: &[0x48, 0x83, 0xEC, 0x48, 0xC5, 0xF8, 0x29, 0x7C, 0x24, 0x30],
+            rip_relative: &[],
+        },
+        // vmovss xmm0, [rip+disp32] (leaf returning density multiplier in xmm0).
+        ped_density: Function {
+            rva: 0x4ED_4F00,
+            entry: &[0xC5, 0xFA, 0x10, 0x05, 0x78, 0x09, 0xF0, 0x01],
+            rip_relative: &[4],
+        },
+        // vmovss xmm0, [rip+disp32] (leaf returning scenario density multiplier in xmm0).
+        ped_scenario_density: Function {
+            rva: 0xE_9F40,
+            entry: &[0xC5, 0xFA, 0x10, 0x05, 0x3C, 0xB9, 0xCE, 0x06],
+            rip_relative: &[4],
+        },
+        // vmovss xmm0, [rip+disp32] (leaf returning road vehicle density multiplier in xmm0).
+        vehicle_density: Function {
+            rva: 0x513_F300,
+            entry: &[0xC5, 0xFA, 0x10, 0x05, 0x0C, 0x8A, 0x36, 0x05],
+            rip_relative: &[4],
+        },
+        // vmovss xmm0, [rip+disp32] (leaf returning parked vehicle density multiplier in xmm0).
+        vehicle_parked_density: Function {
+            rva: 0x4F5_66A0,
+            entry: &[0xC5, 0xFA, 0x10, 0x05, 0x78, 0x16, 0x55, 0x05],
+            rip_relative: &[4],
+        },
+    }),
+    lod_scale: Some(LodScale { scale: 0x0A15_E200, metres: 0x06B5_20B0 }),
     output_budget_check: Some(OutputBudgetCheck {
         rva: 0x247_AF25,
         bytes: [0x48, 0x3D, 0xFF, 0xFF, 0x1F, 0x00, 0x76, 0x01, 0xCC],
@@ -2312,6 +2347,24 @@ pub struct WeatherGlobals {
     pub weather_set_count: usize,
     pub active_cycle_idx: usize,
     pub active_season_idx: usize,
+}
+
+/// Population density getter functions in the title executable, scaled on
+/// return to adjust ambient pedestrian crowds and road/parked traffic.
+#[derive(Debug, Clone, Copy)]
+pub struct Population {
+    pub ped_desired_scale: Function,
+    pub ped_density: Function,
+    pub ped_scenario_density: Function,
+    pub vehicle_density: Function,
+    pub vehicle_parked_density: Function,
+}
+
+/// World object LOD distance scale global in the title executable.
+#[derive(Debug, Clone, Copy)]
+pub struct LodScale {
+    pub scale: usize,
+    pub metres: usize,
 }
 
 /// The hooks of the build with this BLAKE3 hash, if we have any for it.

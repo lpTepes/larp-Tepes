@@ -10,7 +10,7 @@
 //! ```text
 //! <when> <what>
 //! <when>: <seconds>s since the process started | f<frame> (frames begun)
-//!         | +<seconds>s since the world was reached (bandaid, test runs:
+//!         | +<seconds>s since the world was reached (larp-Tepes, test runs:
 //!           the first poll at which the frame line counted
 //!           `LARP_PAR_INPUT_UNTIL_DRAWS` draws a frame or more; the steps
 //!           of the other two kinds still to come are dropped then, so the
@@ -22,7 +22,7 @@
 //!         stick <l|r> <x> <y>     -1 to 1, up positive; held until the
 //!                                 next; 0 0 hands it back to the host
 //!         trigger <l|r> <v>       0 to 1; 0 hands it back to the host
-//!         key <F10|vk hex> [<ms>] bandaid (test runs): a key of the keyboard down, held
+//!         key <F10|vk hex> [<ms>] larp-Tepes (test runs): a key of the keyboard down, held
 //!                                 <ms> (150), up: F10 opens the layer's menu, which a pad
 //!                                 cannot (its rows are then walked with the pad's buttons)
 //! ```

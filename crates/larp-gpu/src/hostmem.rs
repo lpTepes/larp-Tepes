@@ -427,7 +427,8 @@ fn line(groups: Option<[[u64; 4]; 2]>, passed: bool) {
             )
         },
     );
-    tracing::debug!(
+    // bandaid: info (a line each report), beside `crate::made`'s, to measure the memory in a release build.
+    tracing::info!(
         "the layer's memory on the host device, MB{}: on the card {}: {}; free in the layer's heaps there {} (of it in the \
          streamed textures' heaps {}); in the PC's memory {}: {}; free in the layer's heaps there {}; {}{}{}{}",
         if passed { ", as the card's use passes its budget" } else { "" },

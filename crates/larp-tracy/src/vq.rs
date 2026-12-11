@@ -1,4 +1,4 @@
-//! bandaid: every `VirtualQuery` the layer makes, timed by the place that makes it
+//! larp-Tepes: every `VirtualQuery` the layer makes, timed by the place that makes it
 //! (`LARP_PAR_VQ=1`; off: one relaxed load a call).
 //!
 //! Why: about one frame in seven is 40 ms or more, and in those a thread of the title's runs

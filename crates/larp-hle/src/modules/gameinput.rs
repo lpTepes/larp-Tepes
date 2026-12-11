@@ -410,6 +410,11 @@ fn fallback(keys: &[KeyState]) -> PadState {
     }
 }
 
+fn swap_switch_buttons() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| matches!(std::env::var("LARP_SWAP_SWITCH").as_deref(), Ok("1" | "on" | "true")))
+}
+
 /// The host's pads as one: every button held on any of them, each trigger
 /// its furthest press, each stick the one pushed furthest. It is how the
 /// title itself joins the devices of one player, so a second pad in the
@@ -427,6 +432,14 @@ fn merged(pads: &[Option<PadState>; PADS]) -> PadState {
         if reach(pad.right_x, pad.right_y) > reach(all.right_x, all.right_y) {
             (all.right_x, all.right_y) = (pad.right_x, pad.right_y);
         }
+    }
+    if swap_switch_buttons() {
+        let mut b = all.buttons & !(A | B | X | Y);
+        if all.buttons & A != 0 { b |= B; }
+        if all.buttons & B != 0 { b |= A; }
+        if all.buttons & X != 0 { b |= Y; }
+        if all.buttons & Y != 0 { b |= X; }
+        all.buttons = b;
     }
     all
 }

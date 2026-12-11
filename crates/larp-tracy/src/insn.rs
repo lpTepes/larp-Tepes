@@ -1,4 +1,4 @@
-//! bandaid: the console instructions the loader's exception handler does in software,
+//! larp-Tepes: the console instructions the loader's exception handler does in software,
 //! counted (`LARP_PAR_INSN=1`; off: one relaxed load an exception).
 //!
 //! Why: on a host without `clzero` every zeroing loop of the title's is an exception. This

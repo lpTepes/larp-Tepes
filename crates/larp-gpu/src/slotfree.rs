@@ -54,7 +54,7 @@
 //! compare-and-exchange loop on the pool's globals and may run on any
 //! thread.
 //!
-//! bandaid: this file as larp-dilih 1.2.3 carries it: the queue's stamped prefix is kept by a
+//! larp-Tepes: this file as larp-dilih 1.2.3 carries it: the queue's stamped prefix is kept by a
 //! cursor (`Queue::stamped`), so a free stamps only the entries past it instead of walking the whole queue under
 //! the lock; with its equivalence test. eyyun, larpcity/larp (56e8ad001 / 419f724ad, GPL-3.0-or-later).
 

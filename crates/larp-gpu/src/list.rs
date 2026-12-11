@@ -740,22 +740,24 @@ pub(crate) fn spare_state() -> crate::draw::State {
 }
 
 /// A host list that has run and was given back ([`IDLE`]), if one is kept.
-fn idle_list() -> Option<crate::host::HostList> {
+fn idle_list(compute: bool) -> Option<crate::host::HostList> {
     let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
-    let Idle(list, bytes) = idle.0.pop()?;
+    // (Lists of the compute type run on the compute queue only: `LARP_ASYNC_COMPUTE=1`.)
+    let at = idle.0.iter().rposition(|Idle(list, _)| list.compute == compute)?;
+    let Idle(list, bytes) = idle.0.swap_remove(at);
     idle.1 -= bytes;
     Some(list)
 }
 
 /// A host list open for recording on one of this thread's allocators (for
 /// the part after a cut): one that has run, or a new one.
-fn fresh_list() -> Option<crate::host::HostList> {
-    match idle_list() {
+fn fresh_list(compute: bool) -> Option<crate::host::HostList> {
+    match idle_list(compute) {
         Some(list) => {
             list.open();
             Some(list)
         }
-        None => crate::host::host().and_then(|h| h.new_list().ok()),
+        None => crate::host::host().and_then(|h| h.new_list_for(compute).ok()),
     }
 }
 
@@ -764,7 +766,18 @@ fn fresh_list() -> Option<crate::host::HostList> {
 /// opens it on the thread that records ([`reset`]). One that has run, or a
 /// new one.
 pub(crate) fn spare_list() -> Option<crate::host::HostList> {
-    idle_list().or_else(|| crate::host::host().and_then(|h| h.new_closed_list().ok()))
+    spare_list_for(false)
+}
+
+/// [`spare_list`] of the compute type for a title list of the compute kind (`compute`).
+ pub(crate) fn spare_list_for(compute: bool) -> Option<crate::host::HostList> {
+    idle_list(compute).or_else(|| crate::host::host().and_then(|h| h.new_closed_list_for(compute).ok()))
+}
+
+/// Whether the title's list 	his is a compute list (its kind 2).
+ pub(crate) fn is_compute(this: This) -> bool {
+    // SAFETY: one of our lists.
+    unsafe { (*this.cast_mut().cast::<List>()).kind == 2 }
 }
 
 /// The host sides of lists whose submission has run (submissions are
@@ -897,7 +910,7 @@ fn cut(this: This, wait: ValueWait) {
         list.gate.push(wait);
         return;
     }
-    let Some(fresh) = fresh_list() else {
+    let Some(fresh) = fresh_list(current.compute) else {
         // shortcut: without a new host list the wait stands before the part
         // it was recorded in.
         static ONCE: std::sync::Once = std::sync::Once::new();
@@ -992,7 +1005,7 @@ fn end_at_write(this: This, address: u64, what: Written, bytes: usize) {
         return;
     }
     defer_write_on(current, address, what, bytes);
-    let Some(fresh) = fresh_list() else {
+    let Some(fresh) = fresh_list(current.compute) else {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
             tracing::warn!(
@@ -1088,7 +1101,7 @@ pub(crate) fn detach_parts(lists: &[This]) -> Parts {
             }
             continue;
         }
-        let Some(fresh) = spare_list() else {
+        let Some(fresh) = spare_list_for(is_compute(this)) else {
             continue;
         };
         // SAFETY: one of our lists, closed and submitted: nothing records
@@ -1193,7 +1206,7 @@ pub(crate) fn detach(lists: &[This]) -> (Vec<Detached>, Vec<usize>) {
             order.extend_from_slice(places);
             continue;
         }
-        let Some(fresh) = spare_list() else {
+        let Some(fresh) = spare_list_for(is_compute(this)) else {
             continue;
         };
         // SAFETY: one of our lists, closed and submitted: nothing records
@@ -1308,7 +1321,7 @@ fn new_list(
         pipeline_shadow: [0; 8],
         newer: [0; 256],
         uploads: Default::default(),
-        host: crate::host::host().and_then(|h| match h.new_list() {
+        host: crate::host::host().and_then(|h| match h.new_list_for(kind == 2) {
             Ok(list) => Some(list),
             Err(e) => {
                 tracing::warn!(error = %e, "command lists: no host command list");

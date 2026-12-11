@@ -1,4 +1,4 @@
-//! bandaid: the once-a-frame pass over the view heap's buffer views made ahead of the frame,
+//! larp-Tepes: the once-a-frame pass over the view heap's buffer views made ahead of the frame,
 //! by a thread of ours, into a host list of its own (`LARP_HEAP_AHEAD=1`, off by default;
 //! needs submissions sent ahead, `crate::host::late`).
 //!

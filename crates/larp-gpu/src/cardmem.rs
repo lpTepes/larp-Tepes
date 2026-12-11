@@ -123,10 +123,24 @@ impl Figures {
     /// The free space the streamed textures' heaps are held at while the
     /// use is near the target (`crate::mips` `Store::trim`): what the
     /// textures of the next frames take with no heap made. A sixteenth of
-    /// the budget, between [`RESERVE_LEAST`] and [`RESERVE_MOST`].
+    /// the budget, between [`RESERVE_LEAST`] and [`RESERVE_MOST`], or
+    /// `LARP_CARD_RESERVE_MB` when set.
     pub(crate) fn reserve(&self) -> u64 {
-        (self.budget / 16).clamp(RESERVE_LEAST, RESERVE_MOST)
+        reserve_switch().unwrap_or_else(|| (self.budget / 16).clamp(RESERVE_LEAST, RESERVE_MOST))
     }
+}
+
+/// `LARP_CARD_RESERVE_MB=<n>` (1 to 4096 MB; unset/0 = auto 1/16 of VRAM budget).
+fn reserve_switch() -> Option<u64> {
+    static SET: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    *SET.get_or_init(|| {
+        let v = std::env::var("LARP_CARD_RESERVE_MB").unwrap_or_default();
+        let mb = v.trim().parse::<u64>().ok().filter(|mb| (1..=4096).contains(mb));
+        if let Some(mb) = mb {
+            tracing::info!("LARP_CARD_RESERVE_MB={mb}: texture heaps' reserve near target is {mb} MB");
+        }
+        mb.map(|mb| mb << 20)
+    })
 }
 
 /// The least margin between the budget and the target.
@@ -171,7 +185,24 @@ fn look() -> (Option<Figures>, u64) {
     if l.figures.is_some_and(|f| f.used > f.target()) {
         add(LOOKS_OVER, 1);
     }
-    (l.figures, l.heaps)
+    let (figures, heaps) = (l.figures, l.heaps);
+    drop(l);
+    crate::texheap::keep_spares(spare_blocks(figures));
+    (figures, heaps)
+}
+
+/// Empty heaps each of the streamed textures' pools keeps while VRAM use is
+/// at or under [`SPARES_ROOM_PCT`] of the budget and the target.
+pub(crate) const SPARES_ROOM: usize = 64;
+/// Empty heaps kept past 85% VRAM use (returns unused 64 MB blocks to the driver to prevent 1h VRAM leaks).
+pub(crate) const SPARES_TIGHT: usize = 2;
+const SPARES_ROOM_PCT: u64 = 85;
+
+pub(crate) fn spare_blocks(figures: Option<Figures>) -> usize {
+    match figures {
+        Some(f) if f.used <= f.target().min(f.budget / 100 * SPARES_ROOM_PCT) => SPARES_ROOM,
+        _ => SPARES_TIGHT,
+    }
 }
 
 /// The card's memory as the layer goes by it this frame; `None`: the
@@ -324,10 +355,10 @@ pub(crate) fn line(a: &crate::hostmem::Account, kept: u64) -> String {
     let named: u64 = by.iter().sum();
     by[Class::Required as usize] += f.used.saturating_sub(named);
     let classes = CLASSES.iter().map(|&(class, name)| format!("{name} {}", mb(by[class as usize]))).collect::<Vec<_>>().join(", ");
-    let heaps = crate::texheap::blocks().map_or(String::new(), |[blocks, pooled, all]| {
+    let heaps = crate::texheap::blocks().map_or(String::new(), |[blocks, pooled, all, spare]| {
         format!(
-            "; the streamed textures' heaps: {blocks} of {} MB, {} MB in heaps of one texture",
-            mb(crate::texheap::BLOCK),
+            "; the streamed textures' heaps: {blocks} of {} MB ({spare} empty kept), {} MB in heaps of one texture",
+            mb(crate::texheap::block_now()),
             mb(all.saturating_sub(pooled))
         )
     });

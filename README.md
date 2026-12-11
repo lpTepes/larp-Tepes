@@ -1,8 +1,14 @@
-# bandaid
+# larp-Tepes
 
-A compatibility layer that runs an Xbox Series title natively on Windows from
-files the user supplies. This is a modified version of an existing
-GPL-3.0-or-later project (see Credits); the changes are listed below.
+larp-Tepes (by lpTepes) is a fork of `larp`, a compatibility layer that runs an
+Xbox Series title natively on Windows from files the user supplies. It is a
+modified version of existing GPL-3.0-or-later projects (see Credits); the
+changes are listed below. Its direct base is `dasidk/bandaid`; the comments in
+the code that start with "bandaid" mark that project's changes, and git history
+keeps every original author.
+
+larp-Tepes is built and tested on an NVIDIA GeForce RTX card (RTX 5070 Ti,
+1440p, DLSS with Ray Reconstruction, played with a controller).
 
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
@@ -40,7 +46,7 @@ cache and the saves are larp's own folders (`%LOCALAPPDATA%\larp\cache` and
 `logs\play.log`.
 
 Both launchers clear any `LARP_` switch already set and start the game with
-bandaid's settings only (the switches under "Default switches"). Settings are
+larp-Tepes's settings only (the switches under "Default switches"). Settings are
 changed in game with **F10**; **F9** shows the performance panel. Both are drawn
 with Dear ImGui (`LARP_MENU=imgui`), sharp at the screen's own scale, in Segoe UI
 and Bahnschrift (Windows' own fonts; Inter, included, where they are missing).
@@ -347,6 +353,21 @@ Also on by default, each with a way to turn it off:
 
 ## Credits
 
+- **[dasidk/bandaid](https://github.com/dasidk/bandaid)** (GPL-3.0-or-later):
+  the direct base of this fork. Comments in the code that start with
+  "bandaid" mark its changes. Its history is kept in this repository.
+- **VODKA** by skuza (v0.5.5, GPL-3.0-or-later): changes ported from it, each
+  credited again in the comments where it is used, including the merged
+  shader compiler passes (`larp-shader`'s `emit/bitcode`), eight compute
+  replacement shaders (`shaders/replace`), the mirror makeup blur fix
+  (`bounded_scalar_reads`), the water halo and moire fixes, the ray tracing
+  update validation and cross-queue ordering, the owned view-table buffer
+  and view slack (larp #5488 and #5522), oversized bottom-level structures in
+  a slab, the DirectStorage request and shadow-table lifetime fixes, and
+  optional async compute (`LARP_ASYNC_COMPUTE=1`, off by default).
+- **xPoiler's FrameWarp** (GPL-3.0): not part of this repository. It can be
+  installed beside the game as a ReShade add-on, and has been tried with this
+  layer; its files are not shipped here.
 - **Marvisak and the contributors of the upstream project** this is a
   modified version of (GPL-3.0-or-later; so is this version).
 - **Darner** by TrustNo1 and its contributors (GPL-3.0): the mouse and
@@ -413,7 +434,7 @@ cargo build --release -p larp
 Then run `configure.cmd` and `series-x.cmd` (see "Running").
 
 The build also compiles the replacement shaders in `shaders\replace\` into
-`target\shader-replace\`, where bandaid finds them. `LARP_SHADERS_DIR` names
+`target\shader-replace\`, where larp-Tepes finds them. `LARP_SHADERS_DIR` names
 another folder holding `replace\` to build from.
 
 The sources of libopus 1.5.2, libdeflate 1.27 and Dear ImGui 1.93.1, and the

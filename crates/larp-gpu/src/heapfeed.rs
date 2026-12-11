@@ -1372,7 +1372,7 @@ thread_local! {
     /// With the check: the submission this thread prepares: its host
     /// queue ([`Submitting`], `usize::MAX` none), and whether its lists are
     /// a part a queue held behind a wait and released ([`Released`]).
-    static SUBMITTING: std::cell::Cell<(usize, bool)> = const { std::cell::Cell::new((usize::MAX, false)) };
+    static CHECK_SUBMITTING: std::cell::Cell<(usize, bool)> = const { std::cell::Cell::new((usize::MAX, false)) };
 }
 
 /// With the check, while a stage of a draw or dispatch is bound
@@ -1415,8 +1415,8 @@ impl Submitting {
         if !check_on() {
             return Submitting(None);
         }
-        let (before, held) = SUBMITTING.get();
-        SUBMITTING.set((queue, held));
+        let (before, held) = CHECK_SUBMITTING.get();
+        CHECK_SUBMITTING.set((queue, held));
         Submitting(Some(before))
     }
 }
@@ -1425,7 +1425,7 @@ impl Submitting {
 impl Drop for Submitting {
     fn drop(&mut self) {
         if let Some(before) = self.0.take() {
-            SUBMITTING.set((before, SUBMITTING.get().1));
+            CHECK_SUBMITTING.set((before, CHECK_SUBMITTING.get().1));
         }
     }
 }
@@ -1442,8 +1442,8 @@ impl Released {
         if !check_on() {
             return Released(None);
         }
-        let (queue, before) = SUBMITTING.get();
-        SUBMITTING.set((queue, true));
+        let (queue, before) = CHECK_SUBMITTING.get();
+        CHECK_SUBMITTING.set((queue, true));
         Released(Some(before))
     }
 }
@@ -1452,7 +1452,7 @@ impl Released {
 impl Drop for Released {
     fn drop(&mut self) {
         if let Some(before) = self.0.take() {
-            SUBMITTING.set((SUBMITTING.get().0, before));
+            CHECK_SUBMITTING.set((CHECK_SUBMITTING.get().0, before));
         }
     }
 }
@@ -1603,7 +1603,7 @@ impl Reads {
     /// as this thread prepares it ([`Submitting`], [`Released`]).
     pub(crate) fn check(&mut self) {
         if !self.ranges.is_empty() {
-            let (queue, held) = SUBMITTING.get();
+            let (queue, held) = CHECK_SUBMITTING.get();
             compare(&self.ranges, Sent { queue, held, number: crate::host::started(), recorded: self.recorded });
         }
         self.ranges.clear();

@@ -1,6 +1,6 @@
 //! The processors this process may run on, and how many threads each of
-//! the layer's pools gets from them (`LARP_THREADS_AUTO=1`; bandaid: off by default).
-//! bandaid: from larp-dilih 1.1 (`crates/larp-gpu/src/cpus.rs`), after DropItLikeItsHot's `cpu_budget` (GPL-3.0-or-later).
+//! the layer's pools gets from them (`LARP_THREADS_AUTO=1`; larp-Tepes: off by default).
+//! larp-Tepes: from larp-dilih 1.1 (`crates/larp-gpu/src/cpus.rs`), after DropItLikeItsHot's `cpu_budget` (GPL-3.0-or-later).
 //!
 //! `std::thread::available_parallelism` counts every processor of the PC on
 //! Windows, also where the process was started on fewer (a launcher's or a
@@ -25,7 +25,7 @@
 //! - pipeline workers: three quarters of the logical processors, 2 to 24,
 //!   as before (one-off work at the menu, below normal priority).
 //!
-//! bandaid: unless `LARP_THREADS_AUTO=1`, the call sites keep their sizes
+//! larp-Tepes: unless `LARP_THREADS_AUTO=1`, the call sites keep their sizes
 //! from before (`available_parallelism`) and do not ask here.
 
 use std::sync::OnceLock;

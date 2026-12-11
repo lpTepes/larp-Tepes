@@ -1,4 +1,4 @@
-//! bandaid, stage 0: a probe for taking list translation off the title's
+//! larp-Tepes, stage 0: a probe for taking list translation off the title's
 //! recording threads (`LARP_NOTE_PROBE=1`, off by default). It changes
 //! nothing of what is recorded or sent.
 //!

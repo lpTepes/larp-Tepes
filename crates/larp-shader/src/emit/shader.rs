@@ -2,8 +2,28 @@
 //! the `dx.op` declarations it calls, its signatures and bound resources,
 //! and the metadata and container that wrap it up (SM 6.6, validator 1.6).
 
+use std::cell::Cell;
+
 use super::bitcode::{Attr, Md, Module, Ty, V};
 use super::container::{self, Binding, Psv, SigElement};
+
+thread_local! {
+    static RT_TEMPORAL_CAP: Cell<Option<f32>> = const { Cell::new(None) };
+    static RT_SPATIAL_BYPASS: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn with_rt_temporal_cap<R>(
+    cap: Option<f32>,
+    spatial_bypass: bool,
+    f: impl FnOnce() -> R,
+) -> R {
+    let prev_cap = RT_TEMPORAL_CAP.replace(cap);
+    let prev_spatial = RT_SPATIAL_BYPASS.replace(spatial_bypass);
+    let out = f();
+    RT_TEMPORAL_CAP.set(prev_cap);
+    RT_SPATIAL_BYPASS.set(prev_spatial);
+    out
+}
 
 #[cfg(test)]
 thread_local! {
@@ -185,6 +205,9 @@ pub const USER_GROUP_BASE: u32 = 0x104;
 /// without one gets in its variant (`super::quad_mask_ps`).
 /// (`sites::USER_RTAS` takes 0x105 to 0x108.)
 pub const USER_QUAD_MASK: u32 = 0x109;
+/// `RootType::Other` code of a user-data dword the host sets to 0 (larpcity/larp#2811,
+/// fixes NVIDIA drivers 566–621 returning stale root constants in mesh-shader pixel programs).
+pub const USER_ZERO: u32 = 0x10a;
 
 /// `ShaderFlags` bits (metadata) and their `SFI0` feature bits.
 pub(crate) mod flags {
@@ -758,8 +781,31 @@ impl Shader {
         // feature whose last use it removed must not be declared (the
         // validator compares the flags with what the code uses).
         let passes = super::shader_opt() & super::bitcode::opt::MODULE;
+        let rt_cap = RT_TEMPORAL_CAP.get();
+        let rt_spatial_bypass = RT_SPATIAL_BYPASS.get();
         if passes != 0 {
             self.m.optimise(passes);
+        }
+        let mut adjusted = 0usize;
+        if rt_spatial_bypass {
+            let n = self.m.bypass_rt_spatial_filter();
+            if n > 0 {
+                self.m.optimise(
+                    passes | super::bitcode::opt::FOLD | super::bitcode::opt::DEAD,
+                );
+                adjusted += n;
+            }
+        }
+        if let Some(cap) = rt_cap {
+            let n = self.m.cap_rt_temporal_resolve(cap);
+            if n > 0 {
+                if passes != 0 {
+                    self.m.optimise(passes);
+                }
+                adjusted += n;
+            }
+        }
+        if passes != 0 || adjusted > 0 {
             let used = self.m.usage();
             for (flag, used) in [
                 (flags::WAVE_OPS, used.wave_ops),

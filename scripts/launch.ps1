@@ -1,4 +1,4 @@
-# Starts the game with bandaid (target\release\bandaid.exe, built as README.md says), in its window,
+# Starts the game with larp-Tepes (target\release\bandaid.exe, built as README.md says), in its window,
 # and waits for it to end. Started by series-x.cmd (the game sees an Xbox Series X) and series-s.cmd
 # (which passes -SeriesS); both hand on -Intro, which keeps the game's intro video.
 #
@@ -6,12 +6,23 @@
 # both in this folder, at each launch. The log is logs\play.log here (written anew at each launch).
 # The shader cache and the game's saves and settings go where options.ini says: by default larp's
 # own folders (%LOCALAPPDATA%\larp\cache and \data), so a cache larp made is used as it is.
-param([switch]$Intro, [switch]$SeriesS)
+# -InputScript <file>: a scripted pad (LARP_INPUT_SCRIPT) for runs nobody plays (auto-profile.ps1); its
+# entry presses stop once a frame draws 3000 or more (the world), as LARP_PAR_INPUT_UNTIL_DRAWS counts.
+# -Overrides 'LARP_A=1;LARP_B=2': switches set last, over everything above (A/B runs of auto-profile.ps1).
+param([switch]$Intro, [switch]$SeriesS, [switch]$Diag, [string]$InputScript, [string]$Overrides)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSScriptRoot
 # A release keeps bandaid.exe beside this script (bin\); a source tree builds it into target\release.
 $exe = Join-Path $PSScriptRoot 'bandaid.exe'
 if (-not (Test-Path $exe)) { $exe = Join-Path $here 'target\release\bandaid.exe' }
+# -Diag: the measuring build (cargo build --profile diag -p larp --features diagnostics), whose
+# periodic reports include where the process's memory is. Slower than release; for measuring only.
+if ($Diag) {
+    $exe = Join-Path $here 'target\diag\bandaid.exe'
+    if (-not (Test-Path $exe)) { throw "no $exe`: build it first (cargo build --profile diag -p larp --features diagnostics)" }
+    $d3d = Join-Path $here 'target\diag\D3D12'
+    if (-not (Test-Path $d3d)) { Copy-Item -Recurse (Join-Path $here 'target\release\D3D12') $d3d }
+}
 if (-not (Test-Path $exe)) { throw "no $exe`: build it first (cargo build --release -p larp)" }
 $core = Join-Path (Split-Path -Parent $exe) 'D3D12\D3D12Core.dll'
 if (-not (Test-Path $core)) { throw "no ${core}: run configure.cmd (it puts the D3D12 runtime there, scripts\agility.ps1)" }
@@ -114,14 +125,19 @@ $switches = [ordered]@{
     LARP_REPLAY = 'lean'; LARP_EXEC_BATCH = '1'; LARP_OPUS = 'lib'; LARP_INFLATE = 'libdeflate'
     LARP_PIECES = 'fast'; LARP_PIECES_TAKE = 'apart'; LARP_TEX_AHEAD = '1'; LARP_OVERLAY_THREAD = '1'
     LARP_CHAIN_PRIO = 'title'; LARP_LOCK_BOOST = '1'; LARP_CORES = 'smt'; LARP_XLATE_PLACE = 'slow-first'
-    LARP_NO_BOOST = '1'; LARP_ARENA_KEEP = '256'; LARP_HOST_DEDUPE = '1'; LARP_EXEC_HELP = '1'
+    LARP_NO_BOOST = '1'; LARP_ARENA_KEEP = '128'; LARP_HOST_DEDUPE = '1'; LARP_EXEC_HELP = '1'; LARP_DEFER_PIECE = '400'
     LARP_COPY_FAST = '1'; LARP_VIEW_LEAKS = '1'; LARP_VIEW_FINISH_GUARD = '1'; LARP_AUDIO_MIX_UNLOCK = '1'
     LARP_APU_AHEAD = '1'; LARP_DSP_AHEAD = '1'; LARP_MADE_YIELD = '1'; LARP_CARD_MARKS = 'lists'
-    LARP_MESH_WARM = '1'; LARP_PIPE_SKIP = 'wide'; LARP_COMPILE_ASYNC = '1'; LARP_INPLACE = '1'; LARP_CONTROLS = 'mnk'
+    LARP_MESH_WARM = '1'; LARP_PIPE_SKIP = 'wide'; LARP_COMPILE_ASYNC = '1'; LARP_INPLACE = '1'; LARP_CONTROLS = 'pad'
     LARP_MOUSE_THREAD = '1'; LARP_MENU = 'imgui'; LARP_AUDIO_HELPER = 'fast'; LARP_WARM = 'used'; LARP_BACKBUFFER_BUDGET = 'fit'; LARP_DRIVER_CACHE_TRIM = '1'
-    LARP_COPY_SLABS = '1'; LARP_ONE_MAKER = '1'; LARP_BUFFER_AHEAD = '1'; LARP_PLANE_COMPOSITE = '1'; LARP_HEAP_COPY_COMPACT = '1'
+    LARP_COPY_SLABS = '1'; LARP_ONE_MAKER = '1'; LARP_BUFFER_AHEAD = '1'; LARP_PLANE_COMPOSITE = '1'; LARP_HEAP_COPY_COMPACT = '1'; LARP_BCPACK_AVX2 = '1'; LARP_CROWD_DENSITY = '0.65'; LARP_TRAFFIC_DENSITY = '0.70'; LARP_LOD_SCALE = '0.55'; LARP_LOD_SCALE_NIGHT = '0.40'; LARP_HOST_RAM_FLOOR_MB = '2048'; LARP_CULL_SHADOW_INDICES = '120'; LARP_SWITCH_LABELS = '1'; LARP_DLSS_RR = '1'; LARP_DLSS_PRESET = 'K'; LARP_FPS_CAP = '35'; LARP_BEHIND = '1'
 }
 foreach ($k in $switches.Keys) { Set-Item "env:$k" $switches[$k] }
+if ($InputScript) {
+    if (-not (Test-Path -LiteralPath $InputScript)) { throw "no input script at $InputScript" }
+    $env:LARP_INPUT_SCRIPT = (Resolve-Path -LiteralPath $InputScript).Path
+    $env:LARP_PAR_INPUT_UNTIL_DRAWS = '3000'
+}
 # A folder given relative (as libs\dlss in a release) is under this folder, wherever bandaid is started from.
 foreach ($k in 'cache_dir', 'data_dir', 'dlss_dir', 'fsr_dir') {
     if ($opt[$k] -notin 'default', 'none' -and -not [IO.Path]::IsPathRooted($opt[$k])) { $opt[$k] = Join-Path $here $opt[$k] }
@@ -144,6 +160,12 @@ foreach ($k in $extra.Keys) {
     for ($i = 0; $set -and $i -lt $set.Count; $i += 2) { Set-Item "env:$($set[$i])" $set[$i + 1] }
 }
 if ($opt['resolution'] -ne 'default') { $env:LARP_RESOLUTION = $opt['resolution'] }
+if ($Overrides) {
+    foreach ($pair in $Overrides -split ';') {
+        $k, $v = $pair.Trim() -split '=', 2
+        if ($k) { Set-Item "env:$k" $v; Write-Host "set: $k=$v" }
+    }
+}
 if ($opt['cache_dir'] -ne 'default') { $env:LARP_CACHE_DIR = $opt['cache_dir'] }
 if ($opt['data_dir'] -ne 'default') { $env:LARP_DATA_DIR = $opt['data_dir'] }
 if ($opt['dlss_dir'] -ne 'none') { $env:LARP_DLSS_PATH = $opt['dlss_dir'] }
@@ -162,6 +184,10 @@ Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' }
 Write-Host "options.ini: $($opt['frame_rate']) frames a second, resolution $($opt['resolution']), stream budget $($opt['stream_budget'])"
 Write-Host "cache: $(if ($env:LARP_CACHE_DIR) { $env:LARP_CACHE_DIR } else { 'larp''s own (%LOCALAPPDATA%\larp\cache)' })"
 Write-Host "log:  $log"
+$diagScript = Join-Path $here 'diag-cpu.ps1'
+if (Test-Path -LiteralPath $diagScript) {
+    Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$diagScript`"", '-Auto') -WindowStyle Minimized
+}
 $p = Start-Process -FilePath $exe -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle
@@ -175,3 +201,5 @@ Get-Content "$log.err" | Add-Content $log
 Remove-Item -LiteralPath "$log.err"
 Write-Host "exit $($p.ExitCode)"
 exit $p.ExitCode
+
+

@@ -1,4 +1,4 @@
-//! bandaid: a process-wide record of the title memory known to be writable
+//! larp-Tepes: a process-wide record of the title memory known to be writable
 //! (`LARP_INSN_RECORD=1`; off: one relaxed load a call and nothing kept).
 //!
 //! Why: on a host without `clzero` the loader's exception handler does the title's zeroing

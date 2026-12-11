@@ -3,7 +3,7 @@
 //!
 //! A committed texture is an allocation of the graphics kernel's on
 //! Microsoft's runtime, and the title places textures by the thousand a
-//! second while it streams: a capture had 171,774 of them in
+//! second while it streams: a capture of a drive had 171,774 of them in
 //! 150 s at 0.31 ms each on the title's render thread, 72% of the time of
 //! its long frames. A texture placed in a heap that
 //! is there already asks the kernel for nothing.
@@ -23,6 +23,15 @@
 //! same, counted: it is one the title shows. A texture larger than a heap
 //! has a heap of its own, counted.
 //!
+//! A heap that empties is kept, up to a count (`keep_spares`, which
+//! `crate::cardmem` sets by the card's room, `crate::cardmem::spare_blocks`),
+//! and goes back to the driver only past it. A heap given back the moment
+//! its last texture went was followed, seconds later, by a read of the
+//! title's inside the range given back and a device removal; the title on
+//! the console cuts its textures from ranges it owns, where a late read of
+//! a texture gone finds old data and never faults. Kept heaps are counted
+//! with the budget's line.
+//!
 //! A texture that takes 128 KiB or less at the default 64 KiB is placed
 //! on 4 KiB instead where the host allows it and it then takes less
 //! (`d3d12ma/shim.cpp` `on_4k`): the title streams tens of thousands of
@@ -39,6 +48,7 @@
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use windows::Win32::Graphics::Direct3D12::{D3D12_RESOURCE_DESC, D3D12_RESOURCE_STATES, ID3D12Resource};
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, IDXGIAdapter, IDXGIFactory4};
@@ -58,12 +68,48 @@ unsafe extern "C" {
         saved: *mut u64,
     ) -> HRESULT;
     fn larp_d3d12ma_bytes(heaps: *mut c_void, all: *mut u64, taken: *mut u64);
-    fn larp_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64);
+    fn larp_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64, spare: *mut u64);
+    fn larp_d3d12ma_spares(heaps: *mut c_void, count: u64);
 }
 
-/// The size of a heap of the pools': textures of up to this are cut from
-/// such heaps (the allocator's own default size for its heaps).
+/// The size of a heap of the pools' by default: textures of up to this are
+/// cut from such heaps (the allocator's own default size for its heaps).
 pub(crate) const BLOCK: u64 = 64 << 20;
+
+/// The heaps' size on a card whose budget is 8 GiB or less, with
+/// `LARP_TEX_BLOCK_MB=auto`.
+const BLOCK_LOW_VRAM: u64 = 32 << 20;
+
+/// `LARP_TEX_BLOCK_MB` (larpcity/larp #2073, after #1017 by Doffi4; unset: [`BLOCK`]): the
+/// size of the pools' heaps in MB (8 to 256), or `auto`: [`BLOCK_LOW_VRAM`] where the card's
+/// budget (`budget`, DXGI's for its own memory) is 8 GiB or less, else [`BLOCK`]. Smaller
+/// heaps empty, and go back to the card, sooner on a card that streams near its limit.
+fn block_for(asked: Option<&str>, budget: Option<u64>) -> u64 {
+    match asked.map(str::trim) {
+        Some(a) if a.eq_ignore_ascii_case("auto") => {
+            if budget.is_some_and(|b| b != 0 && b <= 8 << 30) { BLOCK_LOW_VRAM } else { BLOCK }
+        }
+        Some(a) => match a.parse::<u64>() {
+            Ok(mb) if (8..=256).contains(&mb) => mb << 20,
+            _ => BLOCK,
+        },
+        None => BLOCK,
+    }
+}
+
+static ACTIVE_BLOCK: OnceLock<u64> = OnceLock::new();
+
+/// The size of a heap of the pools' for this run ([`block_for`]).
+pub(crate) fn block(host: &crate::host::Host) -> u64 {
+    *ACTIVE_BLOCK.get_or_init(|| {
+        block_for(std::env::var("LARP_TEX_BLOCK_MB").ok().as_deref(), host.video_memory().map(|[b, ..]| b))
+    })
+}
+
+/// [`block`] once it was chosen, else [`BLOCK`] (for the memory line).
+pub(crate) fn block_now() -> u64 {
+    ACTIVE_BLOCK.get().copied().unwrap_or(BLOCK)
+}
 
 /// The allocator and its pools (the shim's `Heaps`), kept for the run.
 struct Allocator(*mut c_void);
@@ -75,6 +121,11 @@ unsafe impl Sync for Allocator {}
 
 static ALLOCATOR: OnceLock<Option<Allocator>> = OnceLock::new();
 
+/// How many empty heaps each pool keeps, as last said by [`keep_spares`];
+/// the allocator takes it at its making, which may come after the first
+/// word.
+static SPARES: AtomicU64 = AtomicU64::new(crate::cardmem::SPARES_TIGHT as u64);
+
 fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
     ALLOCATOR
         .get_or_init(|| {
@@ -85,7 +136,8 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
                     let adapter: IDXGIAdapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?
                         .EnumAdapterByLuid(host.device.GetAdapterLuid())?;
                     let mut allocator = std::ptr::null_mut();
-                    larp_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), BLOCK, &mut allocator).ok()?;
+                    larp_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), block(host), &mut allocator).ok()?;
+                    larp_d3d12ma_spares(allocator, SPARES.load(Ordering::Relaxed));
                     Ok(Allocator(allocator))
                 })()
             };
@@ -94,7 +146,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
                     tracing::info!(
                         "placed textures: host textures cut from D3D12 Memory Allocator's heaps of {} MB in the \
                          layer's pools, a heap made while the card's budget allows",
-                        BLOCK >> 20
+                        block(host) >> 20
                     );
                     Some(allocator)
                 }
@@ -120,7 +172,7 @@ pub(crate) fn texture(
     let allocator = allocator(host)?;
     let mut texture = std::ptr::null_mut();
     let (mut bytes, mut how, mut saved) = (0u64, 0u32, 0u64);
-    let grow = crate::cardmem::may_grow(BLOCK);
+    let grow = crate::cardmem::may_grow(block(host));
     // SAFETY: the allocator and the device are live; `desc` is a whole
     // description the caller holds; the out pointers are ours.
     let made = unsafe {
@@ -176,16 +228,64 @@ pub(crate) fn bytes() -> Option<[u64; 2]> {
     Some([heaps, taken])
 }
 
-/// The pools' heaps, their count and bytes, and the bytes of all the
-/// allocator's heaps (the rest are heaps of one texture); `None` before
-/// the first texture. A pass over the heaps: for a line, not a frame.
-pub(crate) fn blocks() -> Option<[u64; 3]> {
+/// The pools' heaps, their count and bytes, the bytes of all the
+/// allocator's heaps (the rest are heaps of one texture), and how many of
+/// the pools' heaps are empty and kept; `None` before the first texture. A
+/// pass over the heaps: for a line, not a frame.
+pub(crate) fn blocks() -> Option<[u64; 4]> {
     let allocator = ALLOCATOR.get()?.as_ref()?;
-    let (mut count, mut pooled, mut all, mut taken) = (0u64, 0u64, 0u64, 0u64);
+    let (mut count, mut pooled, mut spare, mut all, mut taken) = (0u64, 0u64, 0u64, 0u64, 0u64);
     // SAFETY: the allocator is live for the run; the out pointers are ours.
     unsafe {
-        larp_d3d12ma_blocks(allocator.0, &mut count, &mut pooled);
+        larp_d3d12ma_blocks(allocator.0, &mut count, &mut pooled, &mut spare);
         larp_d3d12ma_bytes(allocator.0, &mut all, &mut taken);
     }
-    Some([count, pooled, all])
+    Some([count, pooled, all, spare])
+}
+
+/// Says how many empty heaps each of the pools keeps; the empty ones past
+/// it go back to the driver now, and the allocator gives back no heap of
+/// the pools that empties while there are no more than that. The number is
+/// `crate::cardmem::spare_blocks`'s. Said once a frame, and passed on to
+/// the pools only when it changes: their locks are not taken every frame.
+pub(crate) fn keep_spares(count: usize) {
+    let was = SPARES.swap(count as u64, Ordering::Relaxed);
+    if was == count as u64 {
+        return;
+    }
+    if (count as u64) < was {
+        CUTS.fetch_add(1, Ordering::Relaxed);
+    }
+    let Some(allocator) = ALLOCATOR.get().and_then(Option::as_ref) else { return };
+    // SAFETY: the allocator is live for the run.
+    unsafe { larp_d3d12ma_spares(allocator.0, count as u64) };
+}
+
+/// Times [`keep_spares`] lowered the count (empty heaps past it given back).
+static CUTS: AtomicU64 = AtomicU64::new(0);
+
+/// [`CUTS`] since the start, for the memory watch's lines (`crate::memwatch`).
+pub(crate) fn spare_cuts() -> u64 {
+    CUTS.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod block_tests {
+    use super::{BLOCK, BLOCK_LOW_VRAM, block_for};
+
+    #[test]
+    fn the_heap_size_is_the_default_unless_asked() {
+        assert_eq!(block_for(None, Some(6 << 30)), BLOCK);
+        assert_eq!(block_for(Some("auto"), Some(8 << 30)), BLOCK_LOW_VRAM);
+        assert_eq!(block_for(Some(" AUTO "), Some(6 << 30)), BLOCK_LOW_VRAM);
+        assert_eq!(block_for(Some("auto"), Some((8 << 30) + 1)), BLOCK);
+        assert_eq!(block_for(Some("auto"), Some(0)), BLOCK);
+        assert_eq!(block_for(Some("auto"), None), BLOCK);
+        assert_eq!(block_for(Some("16"), Some(16 << 30)), 16 << 20);
+        assert_eq!(block_for(Some("8"), None), 8 << 20);
+        assert_eq!(block_for(Some("256"), None), 256 << 20);
+        for bad in ["4", "257", "0", "", "lots", "-32"] {
+            assert_eq!(block_for(Some(bad), Some(6 << 30)), BLOCK, "{bad:?}");
+        }
+    }
 }

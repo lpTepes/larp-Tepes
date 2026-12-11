@@ -224,6 +224,21 @@ const PIPE_PRELOAD_FILE: &str = "used-pipelines.txt";
 /// Sets [`DEFAULT_SWITCHES`] and `LARP_PIPE_PRELOAD` ([`PIPE_PRELOAD_FILE`]) in this process's
 /// environment, as described there.
 fn default_switches() {
+    // bandaid (measurement): `bandaid-env.txt` beside the program, one `NAME=value` a line, set first.
+    // For a profiler that starts the program without passing it the launcher's environment (Nsight's
+    // GPU Trace); the measuring launcher writes the file and deletes it when the run ends.
+    if let Some(file) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("bandaid-env.txt")))
+        && let Ok(text) = std::fs::read_to_string(&file)
+    {
+        for line in text.lines() {
+            if let Some((name, value)) = line.trim().trim_start_matches('\u{feff}').split_once('=')
+                && name.starts_with("LARP_")
+            {
+                // SAFETY: as below: first thing in `main`, before any thread starts.
+                unsafe { std::env::set_var(name.trim(), value.trim()) };
+            }
+        }
+    }
     let wanted = |name: &str| match std::env::var_os(name) {
         None => true,
         Some(v) if v.is_empty() || v.eq_ignore_ascii_case("off") => {

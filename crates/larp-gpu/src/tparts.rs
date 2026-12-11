@@ -1,10 +1,10 @@
-//! bandaid: where translation's time goes, counted only with
+//! larp-Tepes: where translation's time goes, counted only with
 //! `LARP_PAR_WAITS=1`. Each part is a guard that reads the processor's time-stamp counter at its start and its
 //! drop (inclusive: a part inside another is in both), summed per thread and moved into shared counters at the
 //! end of each translated list (`flush`, from `crate::defer`) and every 4,096 parts on threads that never end a
 //! deferred list. The forecast of B1: per host list, the set of (record, class) the table walk looked up by
 //! `list_entry`; a lookup whose key is in the set already would have been a hit of B1's cache. No behaviour
-//! changes. Line "bandaid translation parts" with the frame line. On only with `LARP_PAR_PARTS=1` and
+//! changes. Line "larp-Tepes translation parts" with the frame line. On only with `LARP_PAR_PARTS=1` and
 //! `LARP_PAR_WAITS=1` (its own cost, some 2-3 ms of translators' processor a frame, stays out of other runs).
 
 use std::cell::{Cell, RefCell};

@@ -1,6 +1,6 @@
 [package]
 name = "bandaid-launcher"
-description = "bandaid's launcher: options.ini, game-dir.txt and the start of the game, in a window drawn like the in-game settings menu (larp-imgui)."
+description = "larp-Tepes's launcher: options.ini, game-dir.txt and the start of the game, in a window drawn like the in-game settings menu (larp-imgui)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

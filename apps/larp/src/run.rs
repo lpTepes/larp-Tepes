@@ -139,10 +139,15 @@ pub fn run(
             PromptsAsked::Xbox => None,
             PromptsAsked::Forced(style) => Some(style),
         };
+        // Face buttons swapped (LARP_SWAP_SWITCH): the title's own prompts get A/B and X/Y swapped letters.
+        let style = style.or_else(|| {
+            matches!(std::env::var("LARP_SWITCH_LABELS").as_deref(), Ok("1" | "on" | "true")).then_some(Style::SwitchFaces)
+        });
         if let Some(style) = style {
             let label = match style {
                 Style::PlayStation => "PlayStation symbols",
                 Style::KeyCaps => "Keyboard key caps",
+                Style::SwitchFaces => "Swapped A/B X/Y letters",
             };
             if style == Style::KeyCaps {
                 let keys = larp_hle::modules::gameinput::bound_keys();
@@ -205,6 +210,8 @@ pub fn run(
     crate::hooks::audio_mix_unlock(&hash, image.base());
     crate::hooks::spatial_audio_init(&hash, image.base());
     crate::hooks::first_person(&hash, image.base());
+    crate::hooks::population(&hash, image.base());
+    crate::hooks::lod_scale(&hash, image.base());
     crate::hooks::output_budget_check(&hash, image.base());
     crate::hooks::capacities(&hash, image.base());
     crate::pieces::install(&hash, image.base()).map_err(anyhow::Error::msg)?;

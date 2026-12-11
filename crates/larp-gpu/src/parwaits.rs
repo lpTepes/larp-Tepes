@@ -1,4 +1,4 @@
-//! bandaid: where in the title's frame the card works and stands, and
+//! larp-Tepes: where in the title's frame the card works and stands, and
 //! where the title's threads stand waiting for the card inside the layer
 //! (`LARP_PAR_WAITS=1`, with `LARP_CARD_TIMES=1`; off by default: one load
 //! at each place).

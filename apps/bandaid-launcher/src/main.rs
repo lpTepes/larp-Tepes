@@ -1,4 +1,4 @@
-//! bandaid's launcher: a window drawn like the in-game settings menu (F10), with the same drawing
+//! larp-Tepes's launcher: a window drawn like the in-game settings menu (F10), with the same drawing
 //! (`larp-imgui`: its code, fonts, colours and widgets). Its pages set the game's program (`game-dir.txt`, as
 //! `scripts\configure.ps1` writes it), show the D3D12 runtime (and run `scripts\agility.ps1`), set
 //! `options.ini` (as `scripts\launch.ps1` reads and checks it; only the value lines change), and start the game

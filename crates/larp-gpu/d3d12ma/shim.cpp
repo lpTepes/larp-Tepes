@@ -17,7 +17,7 @@
 // the caller's `AllocateMemory` is given the sizes the device answers. These textures have heaps of
 // their own: tens of thousands of pieces of a few KiB, taken and given back among pieces of
 // megabytes, leave free space in which no large texture fits, and a heap is then made for one with
-// hundreds of megabytes free (a run as a Series S: 12 heaps made so with 600 to 870 MB free).
+// hundreds of megabytes free (a drive as a Series S: 12 heaps made so with 600 to 870 MB free).
 //
 // The piece is the texture's private data, so it goes back to the allocator when the host destroys
 // the texture, whoever held it last.
@@ -171,15 +171,25 @@ extern "C" void larp_d3d12ma_bytes(Heaps* heaps, UINT64* all, UINT64* taken) {
     *taken = own.Stats.AllocationBytes;
 }
 
-// The pools' heaps: their count and bytes (a pass over them, for a line said now and then). What
-// `larp_d3d12ma_bytes` counts beyond these bytes is in heaps of one texture.
-extern "C" void larp_d3d12ma_blocks(Heaps* heaps, UINT64* count, UINT64* bytes) {
+// The pools' heaps: their count and bytes (a pass over them, for a line said now and then), and how
+// many of them are empty and kept. What `larp_d3d12ma_bytes` counts beyond these bytes is in heaps
+// of one texture.
+extern "C" void larp_d3d12ma_blocks(Heaps* heaps, UINT64* count, UINT64* bytes, UINT64* spare) {
     *count = 0;
     *bytes = 0;
+    *spare = 0;
     for (D3D12MA::Pool* pool : heaps->pools) {
         D3D12MA::Statistics s = {};
         pool->GetStatistics(&s);
         *count += s.BlockCount;
         *bytes += s.BlockBytes;
+        *spare += pool->GetEmptyBlockCount();
     }
+}
+
+// How many empty heaps each pool keeps instead of giving them back to the driver (the number is
+// `crate::cardmem`'s word); the empty heaps of a pool past `count` go back now. A heap given back
+// the moment it empties had a late read of the title's land in its range.
+extern "C" void larp_d3d12ma_spares(Heaps* heaps, UINT64 count) {
+    for (D3D12MA::Pool* pool : heaps->pools) pool->SetSpareBlocks(static_cast<size_t>(count));
 }

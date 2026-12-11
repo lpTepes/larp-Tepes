@@ -1,4 +1,4 @@
-//! bandaid: the title's queue calls done by a thread of ours, in the title's
+//! larp-Tepes: the title's queue calls done by a thread of ours, in the title's
 //! order (`LARP_BEHIND=1`, off by default; needs submissions sent ahead,
 //! `crate::host::late`).
 //!

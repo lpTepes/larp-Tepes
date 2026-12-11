@@ -291,6 +291,83 @@ fn idle_lds_reads_of(h: u64) -> bool {
     IDLE_LDS_READS.contains(&h)
 }
 
+const RT_OPAQUE_TEMPORAL_RESOLVE: u64 = 0x71883e40620a567a;
+const RT_OPAQUE_SPATIAL_FILTER_STD: u64 = 0x63381c3250b287fa;
+const RT_OPAQUE_SPATIAL_FILTER: u64 = 0xff6fdf23ce0b9048;
+const DEFAULT_RT_BLEND_CAP: f32 = 1.0;
+
+static ASKED_RT_BLEND_CAP: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(u32::MAX);
+
+pub fn set_rt_temporal_blend_cap(cap: Option<f32>) {
+    let bits = match cap {
+        Some(c) if c.is_finite() && c < 0.999 => c.clamp(0.0, 0.99).to_bits(),
+        _ => u32::MAX,
+    };
+    ASKED_RT_BLEND_CAP.store(bits, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn dlss_rr_rt_blend_cap() -> Option<f32> {
+    if std::env::var("LARP_DLSS_RR_RAW_RT")
+        .ok()
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false"))
+    {
+        return None;
+    }
+    if let Ok(raw) = std::env::var("LARP_DLSS_RR_RT_BLEND") {
+        let rr = std::env::var("LARP_DLSS_RR")
+            .ok()
+            .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"))
+            || ASKED_RT_BLEND_CAP.load(std::sync::atomic::Ordering::Relaxed) != u32::MAX;
+        if rr
+            && let Ok(cap) = raw.trim().parse::<f32>()
+            && cap.is_finite()
+            && cap < 0.999
+        {
+            return Some(cap.clamp(0.0, 0.99));
+        }
+        return None;
+    }
+    let bits = ASKED_RT_BLEND_CAP.load(std::sync::atomic::Ordering::Relaxed);
+    if bits == u32::MAX {
+        let rr = std::env::var("LARP_DLSS_RR")
+            .ok()
+            .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
+        if rr && DEFAULT_RT_BLEND_CAP < 0.999 {
+            Some(DEFAULT_RT_BLEND_CAP)
+        } else {
+            None
+        }
+    } else {
+        Some(f32::from_bits(bits))
+    }
+}
+
+pub(super) fn rt_temporal_blend_cap(c: &Container) -> Option<f32> {
+    rt_temporal_blend_cap_of(hash(c))
+}
+
+fn rt_temporal_blend_cap_of(h: u64) -> Option<f32> {
+    (h == RT_OPAQUE_TEMPORAL_RESOLVE).then(dlss_rr_rt_blend_cap).flatten()
+}
+
+pub(super) fn rt_spatial_filter_bypass(c: &Container) -> bool {
+    rt_spatial_filter_bypass_of(hash(c))
+}
+
+fn rt_spatial_filter_bypass_of(h: u64) -> bool {
+    if !matches!(h, RT_OPAQUE_SPATIAL_FILTER_STD | RT_OPAQUE_SPATIAL_FILTER) {
+        return false;
+    }
+    if std::env::var("LARP_DLSS_RR_KEEP_SPATIAL")
+        .ok()
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"))
+    {
+        return false;
+    }
+    dlss_rr_rt_blend_cap().is_some_and(|cap| cap <= 0.0)
+}
+
 /// Programs that are one console wave per group and keep wave-uniform data in VGPRs: the
 /// lowering asks [`super::alike`] what every lane of the console wave holds alike and which
 /// blocks the wave reaches together, instead of the plainer `lower::lane_uniform` and
@@ -354,6 +431,12 @@ const ORDERED_VIEWS: &[u64] = include!("by_hash/ordered_views.rs");
 /// the driver refuses: with the entries.
 const EXCHANGED_ADDS: &[u64] = include!("by_hash/exchanged_adds.rs");
 
+/// Programs whose scalar buffer reads (`s_buffer_load_dword*`) of a table's SRV at an offset
+/// the code computes must stop at the title's view (`Lower::smem`): each such entry is taken
+/// as a slot alone (`HostShader::slot_views`), so the host binds a raw view with the title's
+/// bounds and D3D12 gives zero past it, as the console's range check does (VODKA, larp #3259).
+const BOUNDED_SCALAR_READS: &[u64] = include!("by_hash/bounded_scalar_reads.rs");
+
 /// The lowering details switched on for one program. The default switches nothing on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Lowering {
@@ -373,6 +456,8 @@ pub(super) struct Lowering {
     pub ordered_views: bool,
     /// [`EXCHANGED_ADDS`].
     pub exchanged_adds: bool,
+    /// [`BOUNDED_SCALAR_READS`].
+    pub bounded_scalar_reads: bool,
     /// Table view containing a scalar unsigned UAV: user-data index and table dword.
     pub uint_buffer: Option<(u8, u32)>,
 }
@@ -392,6 +477,7 @@ fn lowering_of(h: u64) -> Lowering {
         own_barriers: OWN_BARRIERS.iter().find(|e| e.0 == h).map(|e| e.1),
         ordered_views: ORDERED_VIEWS.contains(&h),
         exchanged_adds: EXCHANGED_ADDS.contains(&h),
+        bounded_scalar_reads: BOUNDED_SCALAR_READS.contains(&h),
         // The shadow and raster classifiers access packed tile flags through R32_UINT.
         uint_buffer: matches!(h, 0x9991e29feaa26e3e | 0x67353810417f6c19 | 0x4e9b58cc637d9272)
             .then_some((4, 480)),
@@ -410,6 +496,7 @@ thread_local! {
             own_barriers: None,
             ordered_views: false,
             exchanged_adds: false,
+            bounded_scalar_reads: false,
             uint_buffer: None,
         }) };
 }
@@ -541,7 +628,8 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     let l = lowering_of(h);
     if l != Lowering::default() {
         let Lowering {
-            alike, halves, batch, counted, chosen_samplers, own_barriers, ordered_views, exchanged_adds, uint_buffer,
+            alike, halves, batch, counted, chosen_samplers, own_barriers, ordered_views, exchanged_adds,
+            bounded_scalar_reads, uint_buffer,
         } = l;
         f.u64(4);
         for on in [alike, halves, batch, counted, chosen_samplers] {
@@ -556,6 +644,7 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
         }
         f.bool(ordered_views);
         f.bool(exchanged_adds);
+        f.bool(bounded_scalar_reads);
         if let Some((user_data, dword)) = uint_buffer {
             f.u64(8);
             f.u64(u64::from(user_data));
@@ -587,6 +676,15 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
             f.usize(at);
             f.u32(word);
         });
+        any = true;
+    }
+    if let Some(cap) = rt_temporal_blend_cap_of(h) {
+        f.u64(18);
+        f.u32(cap.to_bits());
+        any = true;
+    }
+    if rt_spatial_filter_bypass_of(h) {
+        f.u64(19);
         any = true;
     }
     if any { *f.0.finalize().as_bytes() } else { NO_RULES }
@@ -650,7 +748,7 @@ mod tests {
     /// depend on the order.
     #[test]
     fn tables_name_each_program_once() {
-        let tables: [(&str, Vec<u64>); 12] = [
+        let tables: [(&str, Vec<u64>); 13] = [
             ("TABLE", TABLE.iter().map(|e| e.0).collect()),
             ("WHOLE", WHOLE.iter().map(|e| e.0).collect()),
             ("OWN_BARRIERS", OWN_BARRIERS.iter().map(|e| e.0).collect()),
@@ -662,6 +760,7 @@ mod tests {
             ("CHOSEN_SAMPLERS", CHOSEN_SAMPLERS.to_vec()),
             ("ORDERED_VIEWS", ORDERED_VIEWS.to_vec()),
             ("EXCHANGED_ADDS", EXCHANGED_ADDS.to_vec()),
+            ("BOUNDED_SCALAR_READS", BOUNDED_SCALAR_READS.to_vec()),
             ("STRIPPED_GONE", STRIPPED_GONE.to_vec()),
         ];
         for (name, table) in tables {

@@ -2,3 +2,19 @@
 /logs/
 /game-dir.txt
 /nvprofile-checked.txt
+
+# larp-Tepes: nunca versionar binarios de terceiros, saves, logs ou arquivos pessoais
+/libs/
+/saves-backup/
+/third-party/backup-saves-*/
+/third-party/framewarp-*/
+/third-party/fw-test/
+/third-party/reshade-*/
+*.profraw
+/imgui.ini
+/presets/
+/OPTIMIZATION-HANDOFF.md
+/launch-preset.ps1
+/sweep-ini.ps1
+/ab-vodka.ps1
+/options.ini.local

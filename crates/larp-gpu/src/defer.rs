@@ -1,4 +1,4 @@
-//! bandaid, stage 1: a title list's calls are only written down on the
+//! larp-Tepes, stage 1: a title list's calls are only written down on the
 //! title's thread and translated by threads of ours (`LARP_DEFER=1`, off
 //! by default).
 //! The same idea runs in the sibling forks (`jaxe-gpu` and `darner-gpu`,
@@ -1187,7 +1187,7 @@ pub(crate) fn cut(list: usize, slot: &Slot, notes: &mut Notes) {
 fn run_piece(list: usize, piece: &Piece) {
     let mut notes = std::mem::take(&mut *piece.notes.lock().unwrap_or_else(|e| e.into_inner()));
     let since = std::time::Instant::now();
-    if let Some(host) = crate::list::spare_list() {
+    if let Some(host) = crate::list::spare_list_for(crate::list::is_compute(list as crate::object::This)) {
         let state = Mutex::new(crate::list::spare_state());
         let before = (REPLAYING.replace(list), PIECE.replace((&raw const host, &raw const state)));
         crate::list::replay(list as crate::object::This, &notes);

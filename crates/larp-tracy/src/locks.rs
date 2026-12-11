@@ -1,4 +1,4 @@
-//! bandaid: the layer's older locks, counted where a thread takes them (`LARP_PAR_WAITS=1`; off:
+//! larp-Tepes: the layer's older locks, counted where a thread takes them (`LARP_PAR_WAITS=1`; off:
 //! one relaxed load a take, then the plain lock).
 //!
 //! Why: a kernel trace of a run with deferred lists (K) had the title's recording threads waiting

@@ -1572,6 +1572,57 @@ fn preload_threads_reads_words_and_counts() {
     assert_eq!(preload_threads(Some("max"), 64), Some(32));
 }
 
+/// The free memory (physical RAM and Windows commit) under which the
+/// workers past the first [`LEAN_WORKERS`] stop taking pipelines while the
+/// title waits for them (ported from VODKA, its issues #129 and #239: on a
+/// 16 GB PC each driver compile holds 400-600 MB, and a dozen side by side
+/// ran it out of RAM into the pagefile).
+const LEAN_BYTES: u64 = 2 << 30;
+/// The free memory at which the paused workers go on again.
+const LEAN_RESUME_BYTES: u64 = 3 << 30;
+/// The workers that keep compiling while memory is short.
+const LEAN_WORKERS: usize = 2;
+
+/// Free physical RAM and free Windows commit, in bytes.
+fn free_memory() -> Option<(u64, u64)> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: plain data the call fills in.
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    // SAFETY: a sized structure.
+    (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some((m.ullAvailPhys, m.ullAvailPageFile))
+}
+
+/// Worker `worker` (from 0) waits, while the menu's hold or the phases' wait
+/// lasts, until there is memory for another compile ([`LEAN_BYTES`]).
+fn wait_for_memory(worker: usize) {
+    static CHECKS: AtomicU64 = AtomicU64::new(0);
+    static WARNED: AtomicBool = AtomicBool::new(false);
+    let waiting = || HOLD.load(Ordering::Relaxed) || AT_PHASES.load(Ordering::Relaxed);
+    // One look in eight: the call is cheap, the workers many.
+    if worker < LEAN_WORKERS || !waiting() || CHECKS.fetch_add(1, Ordering::Relaxed) % 8 != 0 {
+        return;
+    }
+    let Some((mut phys, mut commit)) = free_memory() else { return };
+    if phys >= LEAN_BYTES && commit >= LEAN_BYTES {
+        return;
+    }
+    if !WARNED.swap(true, Ordering::Relaxed) {
+        tracing::warn!(
+            free_ram_mb = phys >> 20,
+            free_commit_mb = commit >> 20,
+            "host pipeline workers: memory is short, {LEAN_WORKERS} go on compiling until it is back"
+        );
+    }
+    while (phys < LEAN_RESUME_BYTES || commit < LEAN_RESUME_BYTES) && waiting() {
+        std::thread::sleep(Duration::from_millis(100));
+        match free_memory() {
+            Some((p, c)) => (phys, commit) = (p, c),
+            None => break,
+        }
+    }
+}
+
 /// Starts the workers ([`worker_count`]) on first use.
 fn workers() -> bool {
     static RUNNING: OnceLock<bool> = OnceLock::new();
@@ -1581,7 +1632,7 @@ fn workers() -> bool {
         for i in 0..workers {
             let spawned = std::thread::Builder::new()
                 .name(format!("larp-pipelines-{i}"))
-                .spawn(|| {
+                .spawn(move || {
                     // Below the title's own threads (loading, recording).
                     // SAFETY: a plain call on our own thread.
                     unsafe {
@@ -1603,6 +1654,7 @@ fn workers() -> bool {
                     let mut raised = false;
                     WORKER_THREAD.set(true);
                     loop {
+                        wait_for_memory(i);
                         let asked = Instant::now();
                         let p = next();
                         if yield_pipes && !yielded && !HOLD.load(Ordering::Relaxed) {

@@ -34,6 +34,8 @@ pub enum Style {
     KeyCaps,
     /// A PlayStation pad's symbols, in the title's own button frames.
     PlayStation,
+    /// The title's own Xbox pictures with the letters of A and B, X and Y swapped (a pad whose face buttons are swapped).
+    SwitchFaces,
 }
 
 impl Style {
@@ -50,6 +52,7 @@ impl Style {
         match self {
             Self::KeyCaps => key_caps(movie, glyph),
             Self::PlayStation => playstation::playstation(movie, glyph),
+            Self::SwitchFaces => playstation::switch_faces(movie, glyph),
         }
     }
 }

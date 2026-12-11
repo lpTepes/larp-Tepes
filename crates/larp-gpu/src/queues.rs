@@ -64,7 +64,7 @@
 //! Settles and the title's fence waits order the queues on the CPU: what
 //! they wait for has run.
 
-use windows::Win32::Graphics::Direct3D12::{D3D12_COMMAND_LIST_TYPE, D3D12_COMMAND_LIST_TYPE_DIRECT};
+use windows::Win32::Graphics::Direct3D12::{D3D12_COMMAND_LIST_TYPE, D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_COMMAND_LIST_TYPE_DIRECT};
 
 /// The host queue of the title's graphics queue, of the layer's own sends,
 /// presents and synchronous submissions.
@@ -79,7 +79,32 @@ pub(crate) const COMPUTE: usize = 1;
 /// that type, and no move to or from a state of the graphics stages
 /// (targets, depth, pixel-shader reads) on them. The waits between the
 /// queues are fence waits, which a compute queue takes as they are.
-pub(crate) const COMPUTE_TYPE: D3D12_COMMAND_LIST_TYPE = D3D12_COMMAND_LIST_TYPE_DIRECT;
+/// `LARP_ASYNC_COMPUTE=1` (ported from VODKA) does that ([`async_compute`]).
+pub(crate) fn compute_type() -> D3D12_COMMAND_LIST_TYPE {
+    if async_compute() { D3D12_COMMAND_LIST_TYPE_COMPUTE } else { D3D12_COMMAND_LIST_TYPE_DIRECT }
+}
+
+/// `LARP_ASYNC_COMPUTE=1`: host queue [`COMPUTE`] is a true compute queue, so
+/// the card runs its work beside the graphics queue's. Its lists (the title's
+/// compute lists, their preludes and lists behind) are of the compute type,
+/// kept apart from the direct ones, with no state or barrier of the graphics
+/// stages on them. Off with `LARP_ONE_QUEUE=1`.
+pub(crate) fn async_compute() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !one() && std::env::var("LARP_ASYNC_COMPUTE").is_ok_and(|v| v.trim() == "1");
+        if on {
+            tracing::info!("host queues: the title's compute queues run on a true compute queue (LARP_ASYNC_COMPUTE=1)");
+        }
+        on
+    })
+}
+
+/// The allocator kind (`crate::allocators`) of a host list for the compute
+/// queue (`compute`) or the graphics queue.
+pub(crate) fn allocator_kind(compute: bool) -> usize {
+    if compute && async_compute() { crate::allocators::COMPUTE } else { crate::allocators::DIRECT }
+}
 
 /// The title's queue kind (`D3D12_COMMAND_LIST_TYPE`: 2 compute) as the
 /// host queue its submissions run on.

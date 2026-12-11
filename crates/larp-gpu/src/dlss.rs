@@ -159,6 +159,10 @@ pub fn ask_upscaler(which: Option<u32>) {
     ASKED_UPSCALER.store(which, Relaxed);
 }
 
+pub(crate) fn upscaler_allows_dlss() -> bool {
+    matches!(upscaler_of(taken()), DLSS | DLSS_RR)
+}
+
 /// `upscaler` ([`DLSS`] or [`FSR`]) cannot answer in this run: why, for
 /// [`status`].
 pub fn missing(upscaler: u32, why: &str) {
@@ -340,6 +344,9 @@ const DLSS_AUTO_EXPOSURE: i32 = 1 << 6;
 /// `NVSDK_NGX_DLSS_Hint_Render_Preset_M`: the second transformer model,
 /// larp's preset for every mode but DLAA.
 const PRESET_M: u32 = 13;
+/// `NVSDK_NGX_DLSS_Hint_Render_Preset_L`: NVIDIA's DLSS 4.5 2nd-gen
+/// transformer preset specifically trained for 4K Ultra Performance.
+const PRESET_L: u32 = 12;
 /// `NVSDK_NGX_DLSS_Hint_Render_Preset_K`: NVIDIA's transformer preset for
 /// DLAA (M is made for the smaller render sizes); unless `LARP_DLSS_PRESET`
 /// names one.
@@ -516,6 +523,7 @@ pub(crate) struct Ngx {
     preset: u32,
     /// The preset for DLAA (100%): `LARP_DLSS_PRESET`'s, else K.
     dlaa_preset: u32,
+    ultra_perf_preset: u32,
     negate_jitter: bool,
     /// Ray reconstruction is there (the capability parameters say so), and
     /// its preset (`LARP_DLSS_RR_PRESET`).
@@ -809,6 +817,7 @@ pub fn prepare() -> Result<String, String> {
     }
     let preset = preset();
     let dlaa_preset = if std::env::var_os("LARP_DLSS_PRESET").is_some() { preset } else { PRESET_K };
+    let ultra_perf_preset = if std::env::var_os("LARP_DLSS_PRESET").is_some() { preset } else { PRESET_L };
     let negate_jitter = std::env::var("LARP_DLSS_JITTER").as_deref() == Ok("negate");
     let rr_why = if rr_old_driver.is_some_and(|v| v != 0) {
         Some("DLSS Ray Reconstruction needs a newer driver".to_owned())
@@ -823,13 +832,8 @@ pub fn prepare() -> Result<String, String> {
     if let Some(why) = &rr_why {
         missing(DLSS_RR, why);
     }
-    let rr_preset = match std::env::var("LARP_DLSS_RR_PRESET") {
-        Ok(name) => rr_preset(&name).unwrap_or_else(|| {
-            tracing::warn!("LARP_DLSS_RR_PRESET={name}: not one of default, d, e, f; the default taken");
-            0
-        }),
-        Err(_) => 0,
-    };
+    crate::dlssrr::note_ready(rr_why.is_none());
+    let rr_preset = crate::dlssrr::preset();
     let _ = NGX.set(Ngx {
         allocate,
         destroy,
@@ -839,6 +843,7 @@ pub fn prepare() -> Result<String, String> {
         layout,
         preset,
         dlaa_preset,
+        ultra_perf_preset,
         negate_jitter,
         rr: rr_why.is_none(),
         rr_preset,
@@ -851,7 +856,7 @@ pub fn prepare() -> Result<String, String> {
         layout.name,
         if negate_jitter { ", jitter negated (LARP_DLSS_JITTER=negate)" } else { "" },
         match &rr_why {
-            None => format!("Ray Reconstruction available (dlss-rr; preset {})", if rr_preset == 0 { "default".to_owned() } else { preset_name(rr_preset) }),
+            None => format!("Ray Reconstruction available (dlss-rr; preset {})", crate::dlssrr::preset_name(rr_preset)),
             Some(why) => why.clone(),
         }
     ))
@@ -913,6 +918,7 @@ struct Feature {
     /// Ray reconstruction's (else Super Resolution's), and the camera its
     /// map points at (world to view, view to clip), kept while it lives.
     rr: bool,
+    rr_preset: u32,
     camera: Mutex<[[[f32; 4]; 4]; 2]>,
 }
 
@@ -1078,11 +1084,8 @@ pub extern "system" fn create_context(context: *mut *mut c_void, desc: *const u8
         fsr,
         rr: upscaler == DLSS_RR,
     };
-    // The G-buffer is watched, and the guide decode pass made, only for ray
-    // reconstruction.
-    crate::gbuffer::watch(ctx.rr);
     if ctx.rr {
-        crate::rrdecode::prepare();
+        crate::dlssrr::ask(true);
     }
     tracing::info!(
         upscaler = name(upscaler),
@@ -1310,7 +1313,8 @@ fn make_feature(
             c"DLSS.Hint.Render.Preset.UltraQuality",
         ]
     };
-    let preset = if rr { ngx.rr_preset } else { ngx.preset };
+    let rr_preset = if rr { crate::dlssrr::preset() } else { 0 };
+    let preset = if rr { rr_preset } else { ngx.preset };
     for hint in hints {
         map.set_u32(hint, preset);
     }
@@ -1318,8 +1322,15 @@ fn make_feature(
     // first) has a preset of its own.
     if !rr {
         map.set_u32(hints[0], ngx.dlaa_preset);
+        map.set_u32(hints[4], ngx.ultra_perf_preset);
     }
-    let preset = if !rr && quality == 5 { ngx.dlaa_preset } else { preset };
+    let preset = if !rr && quality == 5 {
+        ngx.dlaa_preset
+    } else if !rr && quality == 3 {
+        ngx.ultra_perf_preset
+    } else {
+        preset
+    };
     let mut handle = std::ptr::null_mut();
     // (What the feature takes of the card is in no pool of the account:
     // the system's figures around its making say it.)
@@ -1328,11 +1339,11 @@ fn make_feature(
             host.log_video_memory(when);
         }
     };
-    memory("right before the DLSS feature is made");
+    memory(if rr { "right before the DLSS-RR feature is made" } else { "right before the DLSS feature is made" });
     // SAFETY: an open host list, a map of the core's and its out pointer.
-    let feature = if rr { NGX_FEATURE_RAY_RECONSTRUCTION } else { NGX_FEATURE_SUPER_SAMPLING };
+    let feature = if rr { crate::dlssrr::NGX_FEATURE_RAY_RECONSTRUCTION } else { NGX_FEATURE_SUPER_SAMPLING };
     let result = unsafe { (ngx.create)(list, feature, params, &mut handle) };
-    memory("right after the DLSS feature is made");
+    memory(if rr { "right after the DLSS-RR feature is made" } else { "right after the DLSS feature is made" });
     if !succeeded(result) || handle.is_null() {
         // SAFETY: a map from `allocate`.
         unsafe { (ngx.destroy)(params) };
@@ -1344,10 +1355,11 @@ fn make_feature(
         render = format_args!("{}x{}", render[0], render[1]),
         output = format_args!("{}x{}", output[0], output[1]),
         perf_quality = quality,
-        preset = preset_name(preset),
+        preset = if rr { crate::dlssrr::preset_name(preset) } else { preset_name(preset) },
         flags = format_args!("{flags:#x}"),
         ray_reconstruction = rr,
-        "DLSS: feature made"
+        "{}",
+        if rr { "DLSS-RR: Ray Reconstruction feature made" } else { "DLSS: feature made" }
     );
     Some(Feature {
         handle: handle as usize,
@@ -1356,6 +1368,7 @@ fn make_feature(
         output,
         auto_exposure,
         rr,
+        rr_preset,
         camera: Mutex::new([[[0.0; 4]; 4]; 2]),
     })
 }
@@ -1481,12 +1494,13 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
         frame_ms,
     );
     if let Some(fsr) = &ctx.fsr {
+        crate::dlssrr::note_eval(false, false);
         return crate::fsr::dispatch(fsr, ctx.flags, desc, title_list);
     }
     let Some(ngx) = NGX.get() else { return FFX_ERROR };
     let mut code = FFX_ERROR;
     let mut ran = false;
-    let (title_depth, title_vectors) = (depth, vectors);
+    let (title_color, title_depth, title_vectors) = (color, depth, vectors);
     let planes: [f32; 2] = [read(desc, 0x19C), read(desc, 0x1A0)];
     let fov: f32 = read(desc, 0x1A4);
     let depth_inverted = ctx.flags & FFX_DEPTH_INVERTED != 0;
@@ -1514,15 +1528,31 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
         }
         let raw = list.list.as_raw();
         let wanted_render = [ctx.max_render[0].max(render[0]), ctx.max_render[1].max(render[1])];
-        // Ray reconstruction where its guides and the title's camera are
-        // there, else Super Resolution. A change of kind is a feature made
-        // anew: its history starts over (the camera came or went).
-        let rr_inputs = ctx.rr.then(|| rr_inputs(render, planes, fov, depth_inverted));
-        if let Some(inputs) = &rr_inputs {
-            rr_fell_back(inputs.as_ref().err().copied());
-        }
-        let rr_inputs = rr_inputs.and_then(Result::ok);
+        // DLSS 4.5 Ray Reconstruction where enabled and guides + GPU-synced
+        // camera are ready, else DLSS Super Resolution.
+        let want_rr_now = ngx.rr && (ctx.rr || crate::dlssrr::wanted()) && !RR_BROKEN.load(Relaxed);
+        let rr_inputs = if want_rr_now {
+            let got = crate::dlssfg::current_view_frame(planes, fov, depth_inverted, render).and_then(|mut vf| {
+                crate::dlssrr::unpack(
+                    list,
+                    state,
+                    title_color,
+                    title_vectors,
+                    title_depth,
+                    render,
+                    scale,
+                    reset,
+                    &mut vf,
+                )
+                .map(|unpacked| (unpacked, vf.world_to_view, vf.view_to_clip))
+            });
+            rr_fell_back(if got.is_some() { None } else { Some("G-buffer guides or camera not ready") });
+            got
+        } else {
+            None
+        };
         let rr = rr_inputs.is_some();
+        let active_rr_preset = if rr { crate::dlssrr::preset() } else { 0 };
         // The feature for these sizes, made on this list if it is not yet.
         // NGX's creation records into the list (`make_feature`), failed or
         // not: the list's state is NGX's from then on.
@@ -1537,6 +1567,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
                     && render[1] <= f.render[1]
                     && (f.auto_exposure || !auto_exposure)
                     && f.rr == rr
+                    && (!rr || f.rr_preset == active_rr_preset)
             });
             let asked = (wanted_render, upscale, auto_exposure, rr);
             let mut refused = ctx.refused.lock().unwrap_or_else(|e| e.into_inner());
@@ -1570,35 +1601,40 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
             }
             return;
         };
-        // The guides, decoded on this list right before the evaluation.
-        let guides = match &rr_inputs {
-            Some((guides, _)) => match rr_guides(list, guides, render) {
-                Ok(outputs) => Some(outputs),
-                Err(why) => {
-                    // An RR feature without guides is not evaluated: this
-                    // frame keeps the last picture, the next ones go to
-                    // Super Resolution.
-                    rr_broke(why);
-                    state.after_foreign(list);
-                    return;
-                }
-            },
-            None => None,
-        };
         let map = Map { params: feature.params as *mut Params, layout: ngx.layout };
         let result = {
             let _held = lock();
-            if let (Some(outputs), Some((_, camera))) = (&guides, &rr_inputs) {
-                map.set_resource(c"DLSS.Input.DiffuseAlbedo", outputs.albedo.as_raw());
-                map.set_resource(c"DLSS.Input.SpecularAlbedo", outputs.specular.as_raw());
-                // Normals with roughness in their alpha (made packed).
-                map.set_resource(c"GBuffer.Normals", outputs.normal_roughness.as_raw());
+            let rr_mats = if feature.rr {
+                rr_inputs.as_ref().map(|(_, w2v, v2c)| {
+                    if crate::dlssrr::transpose_matrices() {
+                        (crate::dlssrr::transpose(*w2v), crate::dlssrr::transpose(*v2c))
+                    } else {
+                        (*w2v, *v2c)
+                    }
+                })
+            } else {
+                None
+            };
+            if let (Some((unpacked, _, _)), Some((w2v, v2c))) = (&rr_inputs, &rr_mats) {
+                let hit_ptr = unpacked.hit_distance.unwrap_or(std::ptr::null_mut());
+                let spec_mv_ptr = unpacked.spec_mvec.unwrap_or(std::ptr::null_mut());
+                let pre_trans_ptr = unpacked.before_transparency.unwrap_or(std::ptr::null_mut());
+                let after_trans_ptr = if unpacked.before_transparency.is_some() { color } else { std::ptr::null_mut() };
+                let react_ptr = unpacked.reactive_mask.unwrap_or(std::ptr::null_mut());
+                map.set_resource(c"DLSS.Input.DiffuseAlbedo", unpacked.diffuse);
+                map.set_resource(c"DLSS.Input.SpecularAlbedo", unpacked.specular);
+                map.set_resource(c"GBuffer.Normals", unpacked.normal_roughness);
+                map.set_resource(c"DLSSD.SpecularHitDistance", hit_ptr);
+                map.set_resource(c"MotionVectorsReflection", spec_mv_ptr);
+                map.set_resource(c"GBuffer.SpecularMvec", spec_mv_ptr);
+                map.set_resource(c"DLSSD.ColorBeforeTransparency", pre_trans_ptr);
+                map.set_resource(c"DLSSD.ColorAfterTransparency", after_trans_ptr);
+                map.set_resource(c"DLSS.Input.Bias.Current.Color.Mask", react_ptr);
                 let mut kept = feature.camera.lock().unwrap_or_else(|e| e.into_inner());
-                *kept = *camera;
+                *kept = [*w2v, *v2c];
                 // The feature's own copy: it lives as long as the map.
-                let [to_view, to_clip] = &mut *kept;
-                map.set_pointer(c"WorldToViewMatrix", to_view.as_mut_ptr().cast());
-                map.set_pointer(c"ViewToClipMatrix", to_clip.as_mut_ptr().cast());
+                map.set_pointer(c"WorldToViewMatrix", kept[0].as_mut_ptr().cast());
+                map.set_pointer(c"ViewToClipMatrix", kept[1].as_mut_ptr().cast());
             }
             map.set_resource(c"Color", color);
             map.set_resource(c"Output", out);
@@ -1620,16 +1656,21 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
             map.set_f32(c"DLSS.Pre.Exposure", safe_pre_exposure);
             map.set_f32(c"DLSS.Exposure.Scale", 1.0);
             map.set_f32(c"FrameTimeDeltaInMsec", safe_frame_ms);
+            // Time NGX apart from the layer's passes ahead of it in the `LARP_CARD_TIMES` sums.
+            crate::cardzones::own(list, if feature.rr { "layer: DLSS-RR evaluate (NGX)" } else { "layer: DLSS evaluate (NGX)" });
             // SAFETY: an open host list, a live feature and its map.
             unsafe { (ngx.evaluate)(raw, feature.handle as *const c_void, map.params, std::ptr::null()) }
         };
         // NGX left the list in a state of its own.
         state.after_foreign(list);
+        let is_rr = feature.rr;
+        let eval_has_hit = is_rr && rr_inputs.as_ref().is_some_and(|(u, _, _)| u.hit_distance.is_some());
         // The list's run needs the feature: released only after it.
         list.hold(Box::new(feature));
         if succeeded(result) {
+            crate::dlssrr::note_eval(is_rr, eval_has_hit);
             EVALUATED.fetch_add(1, Relaxed);
-            RECONSTRUCTED.fetch_add(u64::from(rr), Relaxed);
+            RECONSTRUCTED.fetch_add(u64::from(is_rr), Relaxed);
             RESETS.fetch_add(u64::from(reset), Relaxed);
             code = FFX_OK;
             crate::sharpen::record(list, state, out, ctx.flags & FFX_HDR != 0);
@@ -1697,40 +1738,6 @@ fn rr_broke(why: &'static str) {
     if !RR_BROKEN.swap(true, Relaxed) {
         tracing::warn!("DLSS Ray Reconstruction failed ({why}); DLSS Super Resolution does the upscaling from now on");
     }
-}
-
-/// The G-buffer's guide targets and the title's camera (world to view, view
-/// to clip) for a `render`-sized dispatch, or why ray reconstruction cannot
-/// do it.
-fn rr_inputs(
-    render: [u32; 2],
-    planes: [f32; 2],
-    fov: f32,
-    depth_inverted: bool,
-) -> Result<(crate::gbuffer::Guides, [[[f32; 4]; 4]; 2]), &'static str> {
-    if RR_BROKEN.load(Relaxed) {
-        return Err("a ray reconstruction call failed earlier in the run");
-    }
-    if !crate::rrdecode::ready() {
-        return Err("the guide decode pass is not made (yet)");
-    }
-    let guides = crate::gbuffer::guides(render)?;
-    let camera = crate::dlssfg::camera_matrices(planes, fov, depth_inverted)
-        .ok_or("no title camera that fits the dispatch (the camera hook)")?;
-    Ok((guides, camera))
-}
-
-/// The guides decoded on `list` from the G-buffer's targets.
-fn rr_guides(
-    list: &crate::host::HostList,
-    guides: &crate::gbuffer::Guides,
-    render: [u32; 2],
-) -> Result<Arc<crate::rrdecode::Outputs>, &'static str> {
-    let [albedo, normals, specular] = guides.targets.map(|t| input_resource(list, t));
-    let (Some(albedo), Some(normals), Some(specular)) = (albedo, normals, specular) else {
-        return Err("a G-buffer target has no host copy");
-    };
-    crate::rrdecode::record(list, [albedo, normals, specular], guides.albedo_srgb, render)
 }
 
 // SAFETY: two integers that name NGX objects; they are used under `LOCK`.

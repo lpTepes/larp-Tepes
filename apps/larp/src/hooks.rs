@@ -2654,6 +2654,152 @@ pub fn first_person(blake3_hex: &str, base: usize) {
     }
 }
 
+static ORIG_PED_DESIRED_SCALE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_PED_DENSITY: AtomicUsize = AtomicUsize::new(0);
+static ORIG_PED_SCENARIO_DENSITY: AtomicUsize = AtomicUsize::new(0);
+static ORIG_VEHICLE_DENSITY: AtomicUsize = AtomicUsize::new(0);
+static ORIG_VEHICLE_PARKED_DENSITY: AtomicUsize = AtomicUsize::new(0);
+
+static HOOK_CROWD_CAP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1.0_f32.to_bits());
+static HOOK_CROWD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1.0_f32.to_bits());
+static HOOK_TRAFFIC: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1.0_f32.to_bits());
+
+macro_rules! pop_density_hook {
+    ($name:ident, $orig:ident, $scale:ident) => {
+        #[unsafe(naked)]
+        extern "C" fn $name() {
+            core::arch::naked_asm!(
+                "pushfq",
+                "sub rsp, 0x20",
+                "call qword ptr [rip + {orig}]",
+                "vmulss xmm0, xmm0, dword ptr [rip + {scale}]",
+                "add rsp, 0x20",
+                "popfq",
+                "ret",
+                orig = sym $orig,
+                scale = sym $scale,
+            )
+        }
+    };
+}
+
+pop_density_hook!(ped_desired_scale_hook, ORIG_PED_DESIRED_SCALE, HOOK_CROWD_CAP);
+pop_density_hook!(ped_density_hook, ORIG_PED_DENSITY, HOOK_CROWD);
+pop_density_hook!(ped_scenario_density_hook, ORIG_PED_SCENARIO_DENSITY, HOOK_CROWD);
+pop_density_hook!(vehicle_density_hook, ORIG_VEHICLE_DENSITY, HOOK_TRAFFIC);
+pop_density_hook!(vehicle_parked_density_hook, ORIG_VEHICLE_PARKED_DENSITY, HOOK_TRAFFIC);
+
+/// Detours the title's population density getters so `LARP_CROWD_DENSITY` and
+/// `LARP_TRAFFIC_DENSITY` (`0.0..=1.5`, default `1.0`) scale ambient spawns.
+pub fn population(blake3_hex: &str, base: usize) {
+    let parse = |name: &str| -> f32 {
+        std::env::var(name)
+            .ok()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 1.5))
+            .unwrap_or(1.0)
+    };
+    let crowd = parse("LARP_CROWD_DENSITY");
+    let traffic = parse("LARP_TRAFFIC_DENSITY");
+    if (crowd - 1.0).abs() < f32::EPSILON && (traffic - 1.0).abs() < f32::EPSILON {
+        return;
+    }
+    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
+        tracing::warn!("hook: none for this build (population): LARP_CROWD_DENSITY / LARP_TRAFFIC_DENSITY ignored");
+        return;
+    };
+    HOOK_CROWD_CAP.store(crowd.min(1.0).to_bits(), Ordering::Release);
+    HOOK_CROWD.store(crowd.to_bits(), Ordering::Release);
+    HOOK_TRAFFIC.store(traffic.to_bits(), Ordering::Release);
+    let specs: [(&str, &larp_game::hooks::Function, usize, &AtomicUsize); 5] = [
+        ("ped desired scale", &p.ped_desired_scale, ped_desired_scale_hook as *const () as usize, &ORIG_PED_DESIRED_SCALE),
+        ("ped density", &p.ped_density, ped_density_hook as *const () as usize, &ORIG_PED_DENSITY),
+        ("ped scenario density", &p.ped_scenario_density, ped_scenario_density_hook as *const () as usize, &ORIG_PED_SCENARIO_DENSITY),
+        ("vehicle density", &p.vehicle_density, vehicle_density_hook as *const () as usize, &ORIG_VEHICLE_DENSITY),
+        ("vehicle parked density", &p.vehicle_parked_density, vehicle_parked_density_hook as *const () as usize, &ORIG_VEHICLE_PARKED_DENSITY),
+    ];
+    let mut placed = 0usize;
+    for (name, f, hook, slot) in specs {
+        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, slot) } {
+            Ok(()) => placed += 1,
+            Err(e) => tracing::warn!("hook: {name} at title+{:#x} not placed: {e}", f.rva),
+        }
+    }
+    tracing::info!(crowd, traffic, placed, "hook: population density scaling active (LARP_CROWD_DENSITY, LARP_TRAFFIC_DENSITY)");
+}
+
+/// Holds the title's world LOD scale global (`LARP_LOD_SCALE`, `0.25..=4.0`, default `1.0`)
+/// so distant object draw calls are trimmed without editing game assets.
+///
+/// `LARP_LOD_SCALE_NIGHT` (same range, off by default) is the scale held while the title's own
+/// world clock is inside the night hours `LARP_LOD_NIGHT_HOURS` (`from-to`, default `20-6`): the
+/// dark hides a shorter detail distance, and the draws it saves are CPU time. The clock is the
+/// weather table's `clock` global (a `DateTime`), read every half second; without it (a build
+/// with no weather hook table, or a clock not valid yet) the day scale is held.
+pub fn lod_scale(blake3_hex: &str, base: usize) {
+    let scale_of = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.25, 4.0))
+    };
+    let (day, night) = (scale_of("LARP_LOD_SCALE"), scale_of("LARP_LOD_SCALE_NIGHT"));
+    if day.is_none() && night.is_none() {
+        return;
+    }
+    let day = day.unwrap_or(1.0);
+    if night.is_none() && (day - 1.0).abs() < f32::EPSILON {
+        return;
+    }
+    let hooks = larp_game::hooks::hooks(blake3_hex);
+    let Some(r) = hooks.and_then(|h| h.lod_scale) else {
+        tracing::warn!("hook: none for this build (lod_scale): LARP_LOD_SCALE ignored");
+        return;
+    };
+    let (from, to) = std::env::var("LARP_LOD_NIGHT_HOURS")
+        .ok()
+        .and_then(|v| {
+            let (a, b) = v.trim().split_once('-')?;
+            Some((a.trim().parse::<i32>().ok()?, b.trim().parse::<i32>().ok()?))
+        })
+        .filter(|&(a, b)| (0..24).contains(&a) && (0..24).contains(&b))
+        .unwrap_or((20, 6));
+    let clock = hooks.and_then(|h| h.weather.as_ref()).map(|w| base + w.globals.clock);
+    let addr = base + r.scale;
+    tracing::info!(day, night, from, to, clock = clock.is_some(), "hook: object detail distance (LARP_LOD_SCALE, LARP_LOD_SCALE_NIGHT, LARP_LOD_NIGHT_HOURS) held at title+{:#x}", r.scale);
+    let _ = std::thread::Builder::new().name("larp-lod".to_owned()).spawn(move || {
+        let mut said: Option<(f32, i32)> = None;
+        let mut last_said = std::time::Instant::now();
+        loop {
+            // The world clock's `DateTime`: i32 weekday, day, month, year, hour, minute (hour at +16).
+            let hour = clock.and_then(|c| {
+                // SAFETY: the weather table's clock global, 32 bytes inside the mapped title image.
+                let (year, hour, minute) = unsafe {
+                    let p = c as *const i32;
+                    (p.add(3).read_volatile(), p.add(4).read_volatile(), p.add(5).read_volatile())
+                };
+                ((1970..2600).contains(&year) && (0..24).contains(&hour) && (0..60).contains(&minute)).then_some(hour)
+            });
+            let dark = hour.is_some_and(|h| if from > to { h >= from || h < to } else { h >= from && h < to });
+            let scale = match night {
+                Some(n) if dark => n,
+                _ => day,
+            };
+            // SAFETY: verified writable f32 global inside the mapped title image.
+            unsafe { (addr as *mut f32).write_volatile(scale) };
+            if night.is_some() && (said.is_none_or(|(s, _)| s != scale) || last_said.elapsed() >= std::time::Duration::from_secs(10)) {
+                let minute = clock.map_or(-1, |c| unsafe { (c as *const i32).add(5).read_volatile() });
+                tracing::info!(scale, hour = hour.unwrap_or(-1), minute, dark, "hook: LOD scale (world clock; hour -1 is not readable yet)");
+                said = Some((scale, hour.unwrap_or(-1)));
+                last_said = std::time::Instant::now();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    });
+}
+
 const RETAIL_BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 
 /// The settings collection's copy (`0x1D70750`), which every settings store

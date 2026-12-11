@@ -17,7 +17,7 @@
 //! bar and the capacitive touchpad) is larpcity's (larpcity 076ed5d, bb3ce1d,
 //! b563284, 0152f15, 7bcc875, 658645a, 105be52, 018661f, ba76d6f, d256160),
 //! itself from lobomfz/VIctory-xmem#273; GPL-3.0-or-later. Its F10 menu rows
-//! (32fbe23, 018661f) are not here: bandaid's menu is built differently.
+//! (32fbe23, 018661f) are not here: larp-Tepes's menu is built differently.
 //!
 //! The DualShock 4 reading and the rumble reports (both pads, with the CRC
 //! that Bluetooth output reports carry) are ported from

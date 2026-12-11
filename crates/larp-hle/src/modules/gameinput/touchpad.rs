@@ -15,7 +15,7 @@
 //! - `split`: everything in `on`, plus clicking the right half of the touchpad sends `MENU` while
 //!   clicking the left half (or clicking without touch) sends `VIEW`.
 //!
-//! From larpcity d256160 (GPL-3.0-or-later). In bandaid the world map is never
+//! From larpcity d256160 (GPL-3.0-or-later). In larp-Tepes the world map is never
 //! reported open (there is no map camera hook to pan or zoom), so `map` does
 //! nothing and the swipes work everywhere outside the F10 menu.
 

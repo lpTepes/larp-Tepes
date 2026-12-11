@@ -776,6 +776,55 @@ pub(crate) fn playstation(
     movie.replace_shapes(&bodies).ok_or(Refusal::Unreadable)
 }
 
+/// `movie` with the letters of the face buttons swapped, A with B and X with
+/// Y, for a pad whose buttons are swapped (`LARP_SWAP_SWITCH`): the title's
+/// own prompt for A shows a B in B's colour, and the other way round. The
+/// discs and the other icons stay the title's own.
+#[cfg_attr(
+    not(any(windows, test)),
+    expect(dead_code, reason = "only the Windows hook draws the letters")
+)]
+pub(crate) fn switch_faces(
+    movie: &[u8],
+    glyph: &dyn Fn(char) -> Option<Glyph>,
+) -> Result<Vec<u8>, Refusal> {
+    let Icons { movie, icons } = read_icons(movie)?;
+    let glyphs: HashMap<char, Glyph> = "ABXY"
+        .chars()
+        .filter_map(|character| Some((character, glyph(character)?)))
+        .collect();
+    let faces = [
+        (PadControl::A, 'B', PadControl::B),
+        (PadControl::B, 'A', PadControl::A),
+        (PadControl::X, 'Y', PadControl::Y),
+        (PadControl::Y, 'X', PadControl::X),
+    ];
+    let front_of = |control: PadControl| {
+        icons
+            .iter()
+            .find(|(number, _)| controls(*number) == Some(&[control][..]))
+            .and_then(|(_, shapes)| shapes.last().copied())
+    };
+    let mut bodies: Vec<ShapeBody> = Vec::new();
+    for (control, letter, other) in faces {
+        let (Some(front), Some(other_front)) = (front_of(control), front_of(other)) else {
+            continue;
+        };
+        let (Some((room, _)), Some((_, rgba))) = (look(&movie, front), look(&movie, other_front)) else {
+            continue;
+        };
+        let Some(lettered) = lettering(&letter.to_string(), &glyphs, room) else {
+            continue;
+        };
+        if let Some(body) = gfx::shape(front, rgba, &rounded(&lettered.concat())) {
+            bodies.push(body);
+        }
+    }
+    if bodies.is_empty() {
+        return Err(Refusal::NothingDrawn);
+    }
+    movie.replace_shapes(&bodies).ok_or(Refusal::Unreadable)
+}
 #[cfg(test)]
 mod tests {
     use larp_core::pad::PadControl;

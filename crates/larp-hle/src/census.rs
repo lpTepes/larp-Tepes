@@ -1,4 +1,4 @@
-//! bandaid, `LARP_HLE_CENSUS=1` (a measuring switch, off by default): the title's calls into the
+//! larp-Tepes, `LARP_HLE_CENSUS=1` (a measuring switch, off by default): the title's calls into the
 //! system layer counted by import. Every import of the title's that resolves to code (ours, `registry`, or the
 //! host's, `HostPolicy`) is bound to a small stub of its own that adds one to the import's count (one locked add,
 //! nothing else: no register, stack or return address is touched) and jumps on to the code. One line every five

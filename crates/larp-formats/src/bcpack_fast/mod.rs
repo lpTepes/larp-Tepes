@@ -1,4 +1,4 @@
-//! bandaid (`LARP_BCPACK_AVX2=1`, off by default): [`crate::bcpack`]'s
+//! larp-Tepes (`LARP_BCPACK_AVX2=1`, off by default): [`crate::bcpack`]'s
 //! decoder with its lanes on AVX2 where the processor has them ([`avx2`];
 //! the scalar lanes elsewhere). A copy of `bcpack.rs`, which stays as it is
 //! (the storage module's store of decoded results is kept for that file's

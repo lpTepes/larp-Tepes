@@ -447,6 +447,11 @@ pub(crate) struct State {
     /// slot that reads zeros for null constant views
     /// ([`State::null_constants`]).
     list_views: crate::host::FastMap<(usize, usize), u32>,
+    /// The single slot [`State::view_entry`] made in this list for a view,
+    /// by the title heap, the view's record and the entry's class: the same
+    /// view named again reuses it (ported from VODKA; ~2,500 views made
+    /// again per frame there).
+    byte_views: crate::host::FastMap<(usize, [u64; 4], u8), u32>,
     /// The list ran and its dynamic slots were given back.
     tables_gone: bool,
     /// The blocks the list handed out to the title (`list.rs`,
@@ -830,6 +835,7 @@ impl State {
         self.persistent.iter_mut().for_each(|b| b.made = false);
         self.singles.1.clear();
         self.list_views.clear();
+        self.byte_views.clear();
         self.tables_gone = true;
     }
 }
@@ -2471,6 +2477,7 @@ impl State {
             lent: _,
             singles,
             list_views,
+            byte_views,
             tables_gone,
             upload_blocks,
             part,
@@ -2549,6 +2556,7 @@ impl State {
         singles.0 = 0;
         singles.1.reuse();
         list_views.reuse();
+        byte_views.reuse();
         *tables_gone = false;
         upload_blocks.reuse();
         *part = 0;
@@ -2978,6 +2986,11 @@ impl State {
             Some(host.dsv(texture, record.depth_desc().as_ref()))
         });
         self.targets_key = self.targets.iter().fold(self.depth as u64, |key, &t| key.rotate_left(17) ^ t as u64) << 2 | 2;
+        if self.targets.len() == 6 && self.depth != 0 && crate::dlssrr::wanted() {
+            crate::dlssrr::note_mrt(&self.targets, self.depth);
+        } else if self.targets.len() == 1 && self.depth != 0 && crate::dlssrr::wanted() {
+            crate::dlssrr::snapshot_before_transparency(list, self.targets[0], self.depth);
+        }
         // SAFETY: an open list; the views were just made.
         unsafe {
             list.list.OMSetRenderTargets(
@@ -3282,10 +3295,14 @@ impl State {
         memory: Option<&crate::memory::Ready>,
     ) -> u32 {
         use larp_shader::emit::{
-            USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_VIEW_ADDRESS, USER_VIEW_BIAS,
+            USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_VIEW_ADDRESS, USER_VIEW_BIAS, USER_ZERO,
         };
         // Set between the parts of a large dispatch (`group_base`).
         if kind == USER_GROUP_BASE {
+            return 0;
+        }
+        // Added to the row of every other user-data read on NVIDIA (`USER_ZERO`).
+        if kind == USER_ZERO {
             return 0;
         }
         // The pixels of the quad the draw enables ([`State::quad_pipeline`]).
@@ -6768,6 +6785,16 @@ impl State {
         handle: u64,
         kind: ResourceType,
     ) -> Option<u32> {
+        let class = match kind {
+            ResourceType::Srv => 0u8,
+            ResourceType::Uav => 1,
+            ResourceType::Cbv => 2,
+            _ => 3,
+        };
+        let key = (heap_key, crate::descriptor::record_words(handle), class);
+        if let Some(&made) = self.byte_views.get(&key) {
+            return Some(made);
+        }
         let Some(view) = crate::descriptor::view(handle) else {
             return Some(host.title_null());
         };
@@ -6777,6 +6804,7 @@ impl State {
         }
         readable(list, kind, &view, None);
         crate::tablefill::add(crate::tablefill::N::ByteViews, 1);
+        self.byte_views.insert(key, index);
         Some(index)
     }
 
@@ -7164,8 +7192,23 @@ impl State {
         base: i32,
         first_instance: u32,
     ) {
+        static CULL_SHADOW_INDICES: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+        let cull = *CULL_SHADOW_INDICES.get_or_init(|| {
+            std::env::var("LARP_CULL_SHADOW_INDICES")
+                .ok()
+                .and_then(|v| v.trim().parse::<u32>().ok())
+                .unwrap_or(0)
+        });
         let _part = crate::tparts::part(crate::tparts::DRAWS);
         if self.masked_out() {
+            return;
+        }
+        if cull != 0
+            && instances == 1
+            && indices <= cull
+            && self.target_handles.is_empty()
+            && self.depth_handle != 0
+        {
             return;
         }
         #[cfg(feature = "diagnostics")]
@@ -7305,6 +7348,15 @@ impl State {
             ));
             return false;
         }
+        if kind == DISPATCH
+            && crate::dlssrr::wanted()
+            && p.stages.first().is_some_and(|s| {
+                let h = s.shader.hash.as_str();
+                crate::dlssrr::skip_rt_post_blur(h) || crate::dlssrr::skip_shadow_denoiser(h)
+            })
+        {
+            return true;
+        }
         let len = u64::from(stride) * u64::from(max.max(1));
         let Some(args) = self.memo.find(arguments, len, Asker::Indirect) else {
             why("arguments outside title buffers");
@@ -7405,6 +7457,40 @@ impl State {
         if !ran {
             why("prepare failed");
             return false;
+        }
+        if kind == DISPATCH
+            && crate::dlssrr::wanted()
+            && p.stages.first().is_some_and(|s| s.shader.hash == "71883e40620a567a")
+        {
+            let view_at = |slot: usize, dwords: u64| -> Option<crate::descriptor::View> {
+                let Root::Table(base) = *self.roots_ref(true).get(slot)? else { return None };
+                crate::descriptor::view(base + dwords * 4)
+            };
+            let srv_at = |slot: usize, dwords: u64| -> Option<usize> {
+                match view_at(slot, dwords)? {
+                    crate::descriptor::View::Shader(r, _) => Some(r),
+                    _ => None,
+                }
+            };
+            if let (Some(vectors), Some(depth), Some(hit_src)) =
+                (srv_at(0, 528), srv_at(0, 448), srv_at(1, 16))
+            {
+                let rt_nr_src = srv_at(1, 88).unwrap_or(0);
+                let ray_buf = view_at(1, 8).and_then(|v| crate::descriptor::host::buffer_range(&v));
+                let cam_cbv = view_at(1, 152).and_then(|v| match v {
+                    crate::descriptor::View::Constant(addr, len) => Some((addr, u64::from(len))),
+                    other => crate::descriptor::host::buffer_range(&other),
+                });
+                crate::dlssrr::snapshot_hit_distance(
+                    list,
+                    vectors,
+                    depth,
+                    hit_src,
+                    rt_nr_src,
+                    ray_buf,
+                    cam_cbv,
+                );
+            }
         }
         #[cfg(feature = "diagnostics")]
         list.note_op(|| {

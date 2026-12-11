@@ -94,6 +94,7 @@ mod finals;
 pub mod cardzones;
 mod fillclose;
 mod formatviews;
+pub mod dlssrr;
 mod gbuffer;
 mod halves;
 mod hotcount;

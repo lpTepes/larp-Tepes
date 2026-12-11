@@ -99,7 +99,7 @@
 mod alike;
 mod bitcode;
 pub(crate) mod by_hash;
-pub use by_hash::{code_key, rules_for};
+pub use by_hash::{code_key, rules_for, set_rt_temporal_blend_cap};
 pub mod sites;
 mod container;
 mod counted;
@@ -129,7 +129,7 @@ pub use interphigh::{InterpHigh, interp_high_half, interp_high_half_setting, sum
 pub use shader::{
     BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES,
     SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK,
-    USER_VIEW_ADDRESS, USER_VIEW_BIAS, heap_view_slot, set_view_heap_limit, set_view_title_limit, view_heap_limit, view_title_limit,
+    USER_VIEW_ADDRESS, USER_VIEW_BIAS, USER_ZERO, heap_view_slot, set_view_heap_limit, set_view_title_limit, view_heap_limit, view_title_limit,
 };
 pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
 
@@ -214,6 +214,14 @@ fn amd_default(asked: Option<bool>, vendor: u32, wine: bool) -> bool {
     asked.unwrap_or(vendor == AMD && !wine)
 }
 
+/// Whether this host's graphics stages add the host's zero to their user-data rows
+/// ([`USER_ZERO`], larpcity/larp#2811): on an NVIDIA card unless `LARP_NV_USER_ZERO=0`.
+pub fn nv_user_zero() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    HOST_VENDOR.load(std::sync::atomic::Ordering::Relaxed) == 0x10DE
+        && !*OFF.get_or_init(|| std::env::var("LARP_NV_USER_ZERO").is_ok_and(|v| v.trim() == "0"))
+}
+
 /// A switch for AMD's compiler ([`amd_default`]); `asked` keeps what the environment says.
 fn amd_switch(asked: &std::sync::OnceLock<Option<bool>>, name: &str) -> bool {
     let asked = *asked.get_or_init(|| match std::env::var(name).ok().as_deref().map(str::trim) {
@@ -292,7 +300,9 @@ fn amd_switches_default_on_amd_windows_only() {
 ///   32 a first-lane read of two host waves without the round that asks
 ///   which half has a lane (where every lane has one).
 ///   64 one read for one place of a buffer the program cannot change,
-///   over the blocks above it.
+///   over the blocks above it. 128 integer bounds, 1024 native idioms,
+///   2048 select guards, 4096 wide raw loads, 8192 raw loads reused across
+///   dominated blocks (`bitcode::opt`, ported from VODKA).
 ///
 /// Part of the translation: the shader cache keys on it (`larp-gpu`'s
 /// does).
@@ -1114,7 +1124,11 @@ fn emit_program(
         prims,
         mesh_stride,
     };
-    let l = lower::with_idle_lds_reads(by_hash::idle_lds_reads(c), || lower::lower(&parts))?;
+    let l = shader::with_rt_temporal_cap(
+        by_hash::rt_temporal_blend_cap(c),
+        by_hash::rt_spatial_filter_bypass(c),
+        || lower::with_idle_lds_reads(by_hash::idle_lds_reads(c), || lower::lower(&parts)),
+    )?;
     let wave_size = l.wave_size;
     let shader = HostShader {
         stage: native.stage,

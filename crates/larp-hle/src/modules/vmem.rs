@@ -1,4 +1,4 @@
-//! bandaid: the title's own `VirtualAlloc`, `VirtualFree` and `VirtualProtect` (and their
+//! larp-Tepes: the title's own `VirtualAlloc`, `VirtualFree` and `VirtualProtect` (and their
 //! `Ex` forms on the title's own process), passed to the host as they are and told to the
 //! record of writable title memory (`larp_tracy::writable`, `LARP_INSN_RECORD=1`).
 //!

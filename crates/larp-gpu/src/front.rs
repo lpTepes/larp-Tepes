@@ -1,4 +1,4 @@
-//! bandaid: whether the game's window is the one in front, said in the log, and what the process may ask of the
+//! larp-Tepes: whether the game's window is the one in front, said in the log, and what the process may ask of the
 //! system for itself when it is not.
 //!
 //! The same process can run a few milliseconds a frame faster with its window in front than behind another
