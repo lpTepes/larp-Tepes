@@ -16,6 +16,37 @@ larp-Tepes is built and tested on an NVIDIA GeForce RTX card (RTX 5070 Ti,
 copy of the game. It is not affiliated with or endorsed by the game's
 developer or publisher.
 
+## larp-Tepes 0.1.0
+
+First numbered release of the unified build (VODKA 0.5.5 + bandaid + CNF).
+
+**What it adds on top of the three builds:**
+
+- **Shader translator:** the merged compiler passes in `larp-shader`
+  (`emit/bitcode`, `emit/lower`, bounded scalar reads) and eight compute
+  replacement shaders in `shaders/replace`.
+- **Ray tracing:** `PERFORM_UPDATE` validation, cross-queue ordering of
+  acceleration-structure reads and writes, BLAS compaction on updates, and
+  oversized bottom-level structures placed in a slab. These address cars
+  vanishing and stale structures.
+- **Descriptors:** an owned shift buffer for the view table and a view slack
+  window, which fixes stale fog and cloud tiles.
+- **DLSS Ray Reconstruction:** the `dlssrr` module with the `ndotv` clamp
+  fix, and the moire and water halo fixes.
+- **Visual fixes:** red smoke and the mirror makeup blur.
+- **Streaming and memory:** the DirectStorage request fix, shadow table
+  unregistering, and the write-combined heap mode fix.
+- **Optional, off by default:** async compute (`LARP_ASYNC_COMPUTE=1`).
+- **Measurement tooling:** an A/B harness for repeated, alternating runs.
+
+**Performance, measured on one PC** (Ryzen 7 5700X3D, RTX 5070 Ti, 1440p, DLSS
+Quality with Ray Reconstruction, controller, 150 s per round, builds
+alternated): 42.4 fps over 8 rounds, the same as the build it started from
+(42.5 fps, within noise), and about 7% above VODKA 0.5.5 in the same scene
+(39.6 fps over 5 rounds). The gains of this release are in stability and
+image correctness, not in frame rate. Scene and in-game time vary between
+rounds, so differences under about 3% are not meaningful.
+
 ## Running
 
 This repository is source only. Build it as described under "Building", then:
