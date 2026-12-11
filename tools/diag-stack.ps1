@@ -19,7 +19,7 @@ param(
     [string]$OutName = 'stack-latest.txt'
 )
 $ErrorActionPreference = 'Stop'
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$here = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $logsDir = Join-Path $here 'logs'
 $outFile = Join-Path $logsDir $OutName
 

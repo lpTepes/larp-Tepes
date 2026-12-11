@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$here = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $logsDir = Join-Path $here 'logs'
 New-Item -ItemType Directory -Force $logsDir | Out-Null
 $outFile = Join-Path $logsDir $OutName

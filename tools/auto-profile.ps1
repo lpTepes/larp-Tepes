@@ -24,7 +24,7 @@ param(
     [switch]$NoStack          # so mede fps (sem amostrar pilhas): mais rapido
 )
 $ErrorActionPreference = 'Stop'
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$here = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $logs = Join-Path $here 'logs'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 function Write-Step($m) { Write-Host "[auto] $(Get-Date -Format HH:mm:ss) $m" -ForegroundColor Cyan }
@@ -106,7 +106,7 @@ if ($worldAt) {
         Start-Sleep -Seconds 24
     } else {
         Write-Step "amostrando pilhas por $StackSeconds s"
-        & (Join-Path $here 'diag-stack.ps1') -Seconds $StackSeconds -Threads 16
+        & (Join-Path $here 'tools\diag-stack.ps1') -Seconds $StackSeconds -Threads 16
         # O diag-cpu.ps1 -Auto coleta sozinho; da tempo dele terminar.
         Start-Sleep -Seconds 10
     }
@@ -151,7 +151,7 @@ foreach ($f in 'play.log', 'stack-latest.txt', 'cpu-diag-latest.txt', 'gpu-util.
 Write-Step "fim: $result. Arquivos em logs\auto-$stamp-*"
 if ($result -eq 'ok') {
     $win = if ($NoStack) { @{ From = $SettleSeconds; To = $SettleSeconds + 26 } } else { @{ From = $SettleSeconds; To = $SettleSeconds + $StackSeconds + 12 } }
-    & (Join-Path $here 'bench-summary.ps1') @win -Log (Join-Path $logs "auto-$stamp-play.log") -Label $(if ($Set) { "$Label [$Set]" } else { $Label })
+    & (Join-Path $here 'tools\bench-summary.ps1') @win -Log (Join-Path $logs "auto-$stamp-play.log") -Label $(if ($Set) { "$Label [$Set]" } else { $Label })
 }
 if ($result -ne 'ok') { exit 1 }
 

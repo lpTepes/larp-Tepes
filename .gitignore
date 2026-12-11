@@ -1,4 +1,4 @@
-/target/
+﻿/target/
 /logs/
 /game-dir.txt
 /nvprofile-checked.txt
@@ -14,7 +14,7 @@
 /imgui.ini
 /presets/
 /OPTIMIZATION-HANDOFF.md
-/launch-preset.ps1
-/sweep-ini.ps1
-/ab-vodka.ps1
+/tools/launch-preset.ps1
+/tools/sweep-ini.ps1
+/tools/ab-vodka.ps1
 /options.ini.local

@@ -6,7 +6,7 @@
 .USAGE
   .\stack-agg.ps1 [-File logs\stack-latest.txt] [-Top 25]
 #>
-param([string]$File = (Join-Path $PSScriptRoot 'logs\stack-latest.txt'), [int]$Top = 25)
+param([string]$File = (Join-Path (Split-Path -Parent $PSScriptRoot) 'logs\stack-latest.txt'), [int]$Top = 25)
 $t = Get-Content -LiteralPath $File
 $threads = @(); $cur = $null; $mode = ''
 foreach ($l in $t) {

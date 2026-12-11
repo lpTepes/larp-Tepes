@@ -8,7 +8,7 @@
   que o auto-profile mede), em linhas de 5 s: tira media, pior linha e draws por frame.
   Anexa uma linha em logs\bench.csv: data;rotulo;fps medio;ms medio;pior ms;draws.
 #>
-param([string]$Log = (Join-Path $PSScriptRoot 'logs\play.log'), [string]$Label = '', [int]$From = 40, [int]$To = 75)
+param([string]$Log = (Join-Path (Split-Path -Parent $PSScriptRoot) 'logs\play.log'), [string]$Label = '', [int]$From = 40, [int]$To = 75)
 $ErrorActionPreference = 'Stop'
 $ansi = '\x1b\[[0-9;]*m'
 $lines = Get-Content -LiteralPath $Log | ForEach-Object { $_ -replace $ansi, '' }
@@ -32,5 +32,5 @@ $draws = ($rows | Measure-Object Draws -Average).Average
 $fps = 1000 / $avgMs
 $out = '{0:N1} fps, {1:N2} ms/frame, pior linha {2:N1} ms, {3:N0} draws/frame, {4} linhas' -f $fps, $avgMs, $worst, $draws, $rows.Count
 Write-Host "[bench] $Label $out"
-$csv = Join-Path $PSScriptRoot 'logs\bench.csv'
+$csv = Join-Path (Split-Path -Parent $PSScriptRoot) 'logs\bench.csv'
 ('{0};{1};{2:N1};{3:N2};{4:N1};{5:N0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $Label, $fps, $avgMs, $worst, $draws) | Add-Content -LiteralPath $csv

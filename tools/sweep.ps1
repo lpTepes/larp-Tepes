@@ -8,12 +8,12 @@
   A mesma rodada pode variar ~1 fps; so conte como ganho o que passar disso e se repetir.
 #>
 param([Parameter(Mandatory)][string]$List, [int]$Repeat = 1)   # $List: arquivo, um 'rotulo|LARP_A=1;LARP_B=2' por linha
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$here = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 foreach ($t in (Get-Content -LiteralPath $List | Where-Object { $_.Trim() -and $_ -notmatch '^\s*#' })) {
     $label, $set = $t -split '\|', 2
     for ($r = 1; $r -le $Repeat; $r++) {
         Write-Host "=== $label ($r/$Repeat) $set" -ForegroundColor Cyan
-        $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'auto-profile.ps1'), '-NoStack', '-SettleSeconds', '20', '-Label', $label)
+        $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'tools\auto-profile.ps1'), '-NoStack', '-SettleSeconds', '20', '-Label', $label)
         if ($set) { $a += @('-Set', $set) }
         & powershell.exe @a 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host "$_" }
         $newest = Get-ChildItem (Join-Path $here 'logs') -Filter 'auto-*-play.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
