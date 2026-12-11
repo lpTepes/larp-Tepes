@@ -57,6 +57,8 @@ pub enum Target {
     HudPlacement,
     /// The radar's size there (`larp_gpu::hud_layout`): 0.5 to 1.5.
     HudScale,
+    /// larp-Tepes: the frames a second the pacer holds (`larp_gpu::fpslimit`): 0 off, else 30 to 240.
+    FpsLimit,
     /// A size, two u32 fields of the title's settings block: the width at
     /// `width_at`, the height at `height_at`. Its choices' values are
     /// [`size`]'s.
@@ -81,6 +83,7 @@ impl Target {
             Target::Exposure => Some("0.0 EV"),
             Target::HudPlacement => Some("centered"),
             Target::HudScale => Some("100%"),
+        Target::FpsLimit => Some("off"),
         }
     }
 
@@ -99,6 +102,7 @@ impl Target {
             | Target::FirstPerson
             | Target::Exposure
             | Target::HudPlacement
+            | Target::FpsLimit
             | Target::HudScale => false,
         }
     }
@@ -295,7 +299,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "frame_rate",
         page: Page::Picture,
-        label: "Frame-rate cap",
+        label: "Title frame-rate target",
         about: "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
         // video.frameRateLimit: frame_settings_apply_display_q makes the
         // target interval and the game timer's least step from it at
@@ -304,6 +308,30 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("30", 30.0), c("40", 40.0), c("60", 60.0)],
         when: When::Now,
         env: Some("LARP_FRAME_RATE"),
+    },
+    Setting {
+        key: "fps_limit",
+        page: Page::Picture,
+        label: "Frame limit",
+        about: "larp-Tepes: holds the game at this many frames a second, like a limiter such as RTSS (a timer, then a short spin for steady frame times). Off lets the card run as fast as it can. It changes at once, while you play.",
+        target: Target::FpsLimit,
+        choices: &[
+            c("off", 0.0),
+            c("30", 30.0),
+            c("40", 40.0),
+            c("45", 45.0),
+            c("50", 50.0),
+            c("60", 60.0),
+            c("72", 72.0),
+            c("90", 90.0),
+            c("100", 100.0),
+            c("120", 120.0),
+            c("144", 144.0),
+            c("165", 165.0),
+            c("240", 240.0),
+        ],
+        when: When::Now,
+        env: Some("LARP_FPS_CAP"),
     },
     Setting {
         key: "upscaler",

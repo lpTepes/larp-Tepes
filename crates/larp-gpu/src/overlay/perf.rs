@@ -3,8 +3,9 @@
 //! the last second (with the rate frame generation presents at, while it
 //! runs, in brackets after the title's) and a graph of the last frames'
 //! times, the same pair
-//! for the slowest hundredth and thousandth of the last minute's frames and
-//! for its longest frame, how busy the card is and what a frame copies, the
+//! for the slowest hundredth and thousandth of ALL the frames since the game
+//! started (larp-Tepes: a histogram kept from the first present to the close,
+//! whether or not the panel shows) and for the longest of them, how busy the card is and what a frame copies, the
 //! process's and the card's memory (the card's as use / the limit of the
 //! kept textures / budget), what of the card's memory each of the layer's
 //! pools holds (`crate::hostmem`), and the host pipelines made and being
@@ -146,8 +147,6 @@ mod sampler {
     const REFRESH: Duration = Duration::from_millis(250);
     /// The frames the rate and the time are of: the last second's.
     const RATE_OVER_MS: f32 = 1000.0;
-    /// The frames the lows and the longest frame are of: the last minute's.
-    const LOWS_OVER_MS: f32 = 60_000.0;
     /// The lows have a figure from this many frames on.
     const LOWS_LEAST: usize = 100;
     /// The samples of the presents' count the presented rate is over (the
@@ -161,15 +160,113 @@ mod sampler {
         last: Instant,
         /// The last frames' times, milliseconds, oldest first.
         times: VecDeque<f32>,
-        /// The times of the last [`LOWS_OVER_MS`] of frames, oldest first,
-        /// and their sum.
-        minute: VecDeque<f32>,
-        minute_ms: f32,
         refreshed: Option<Instant>,
         /// The presents' count at the last refreshes, oldest first.
         presents: VecDeque<(Instant, u64)>,
     }
 
+    /// larp-Tepes: the times of all the title's frames from the first present to the close, as a
+    /// histogram (0.05 ms steps up to 100 ms, 1 ms steps to 10 s), so the lows are of the whole
+    /// session and not of the last minute.
+    mod session {
+        use std::sync::{Mutex, MutexGuard};
+        use std::time::Instant;
+
+        const FINE: usize = 2000;
+        const COARSE: usize = 9900;
+        const BINS: usize = FINE + COARSE;
+
+        struct Session {
+            last: Option<Instant>,
+            count: Vec<u64>,
+            sum: Vec<f64>,
+            frames: u64,
+            longest: f32,
+        }
+
+        static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+
+        fn lock() -> MutexGuard<'static, Option<Session>> {
+            SESSION.lock().unwrap_or_else(|e| e.into_inner())
+        }
+
+        fn bin(ms: f32) -> usize {
+            if ms < 100.0 { (ms / 0.05) as usize } else { FINE + (((ms - 100.0) as usize).min(COARSE - 1)) }
+        }
+
+        impl Session {
+            fn new() -> Session {
+                Session { last: None, count: vec![0; BINS], sum: vec![0.0; BINS], frames: 0, longest: 0.0 }
+            }
+
+            fn add(&mut self, ms: f32) {
+                let i = bin(ms.max(0.0)).min(BINS - 1);
+                self.count[i] += 1;
+                self.sum[i] += f64::from(ms);
+                self.frames += 1;
+                self.longest = self.longest.max(ms);
+            }
+
+            /// The mean time of the slowest `share` of the frames (at least one).
+            fn mean_of_slowest(&self, share: f64) -> f32 {
+                let k = ((self.frames as f64 * share).ceil() as u64).max(1);
+                let (mut need, mut total) = (k, 0.0f64);
+                for i in (0..BINS).rev() {
+                    let c = self.count[i];
+                    if c == 0 {
+                        continue;
+                    }
+                    let take = c.min(need);
+                    total += self.sum[i] * (take as f64 / c as f64);
+                    need -= take;
+                    if need == 0 {
+                        break;
+                    }
+                }
+                (total / k as f64) as f32
+            }
+        }
+
+        /// A frame reached the present at `now`.
+        pub(super) fn note(now: Instant) {
+            let mut held = lock();
+            let s = held.get_or_insert_with(Session::new);
+            if let Some(last) = s.last.replace(now) {
+                s.add(now.duration_since(last).as_secs_f32() * 1000.0);
+            }
+        }
+
+        /// The frames so far, the mean times of the slowest hundredth and thousandth, and the longest.
+        pub(super) fn lows() -> Option<(u64, f32, f32, f32)> {
+            let held = lock();
+            let s = held.as_ref()?;
+            Some((s.frames, s.mean_of_slowest(0.01), s.mean_of_slowest(0.001), s.longest))
+        }
+
+        #[cfg(test)]
+        mod tests {
+            use super::*;
+
+            #[test]
+            fn lows_are_of_all_the_frames() {
+                let mut s = Session::new();
+                for _ in 0..990 {
+                    s.add(10.0);
+                }
+                for _ in 0..10 {
+                    s.add(50.0);
+                }
+                assert_eq!(s.frames, 1000);
+                assert!((s.mean_of_slowest(0.01) - 50.0).abs() < 0.1);
+                assert!((s.mean_of_slowest(0.001) - 50.0).abs() < 0.1);
+                assert!((s.longest - 50.0).abs() < 0.001);
+                s.add(2000.0);
+                // 1001 frames: the slowest thousandth is 2 frames (2000 and 50 ms), the worst one alone 2000.
+                assert!((s.mean_of_slowest(0.001) - 1025.0).abs() < 1.0);
+                assert!((s.mean_of_slowest(0.0001) - 2000.0).abs() < 1.0);
+            }
+        }
+    }
     static SAMPLER: Mutex<Option<Sampler>> = Mutex::new(None);
 
     pub(super) fn lock() -> MutexGuard<'static, Option<Sampler>> {
@@ -179,6 +276,8 @@ mod sampler {
     /// One of the title's frames reached the host's present (on either
     /// path).
     pub(crate) fn frame() {
+        // larp-Tepes: the session's frame times are kept whether the panel shows or not.
+        session::note(Instant::now());
         if toggles() % 2 == 0 {
             return;
         }
@@ -193,8 +292,6 @@ mod sampler {
                 toggles: t,
                 last: now,
                 times: VecDeque::with_capacity(GRAPH + 1),
-                minute: VecDeque::new(),
-                minute_ms: 0.0,
                 refreshed: None,
                 presents: VecDeque::with_capacity(PRESENT_SAMPLES + 1),
             });
@@ -205,11 +302,6 @@ mod sampler {
             s.times.push_back(ms);
             if s.times.len() > GRAPH {
                 s.times.pop_front();
-            }
-            s.minute.push_back(ms);
-            s.minute_ms += ms;
-            while s.minute.len() > 1 && s.minute_ms - s.minute[0] >= LOWS_OVER_MS {
-                s.minute_ms -= s.minute.pop_front().unwrap_or(0.0);
             }
         }
         s.last = now;
@@ -438,22 +530,18 @@ mod sampler {
                 band: Band::Bars(bars),
                 spans: Vec::new(),
             });
-            // The last minute's frames: the slowest hundredth and the
-            // slowest thousandth of them, each as the mean of those
-            // frames' times (at least one frame), and the longest.
-            let mut slowest: Vec<f32> = self.minute.iter().copied().collect();
-            slowest.sort_by(|a, b| b.total_cmp(a));
-            let low = |share: f32| {
-                let k = ((slowest.len() as f32 * share).ceil() as usize).max(1);
-                slowest[..k].iter().sum::<f32>() / k as f32
-            };
-            if slowest.len() >= LOWS_LEAST {
-                rows.push(line("1% low", rate_and_time(low(0.01)), Tone::Value));
-                rows.push(line("0.1% low", rate_and_time(low(0.001)), Tone::Value));
-                rows.push(line("longest", rate_and_time(slowest[0]), Tone::Dim));
-            } else {
-                for label in ["1% low", "0.1% low", "longest"] {
-                    rows.push(line(label, "-", Tone::Dim));
+            // larp-Tepes: every frame since the game started, to the close: the
+            // slowest hundredth and the slowest thousandth of them, each as the
+            // mean of those frames' times (at least one frame), and the longest.
+            if let Some((frames, one, tenth, longest)) = session::lows() {
+                if frames >= LOWS_LEAST as u64 {
+                    rows.push(line("1% low", rate_and_time(one), Tone::Value));
+                    rows.push(line("0.1% low", rate_and_time(tenth), Tone::Value));
+                    rows.push(line("longest", rate_and_time(longest), Tone::Dim));
+                } else {
+                    for label in ["1% low", "0.1% low", "longest"] {
+                        rows.push(line(label, "-", Tone::Dim));
+                    }
                 }
             }
             // The card's last second, from the frame line: how busy it was and

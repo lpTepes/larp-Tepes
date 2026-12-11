@@ -13305,30 +13305,12 @@ pub(crate) fn present_flags() -> DXGI_PRESENT {
     if TEARING.load(Ordering::Relaxed) { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) }
 }
 
-/// Target frame interval for the hybrid microsecond frame pacer (`LARP_FPS_CAP=<fps>`).
-fn fps_cap_interval() -> Option<std::time::Duration> {
-    static INTERVAL: std::sync::OnceLock<Option<std::time::Duration>> = std::sync::OnceLock::new();
-    *INTERVAL.get_or_init(|| {
-        let raw = std::env::var("LARP_FPS_CAP").ok()?;
-        let fps: f64 = raw.trim().parse().ok()?;
-        if !fps.is_finite() || fps <= 0.0 || fps > 1000.0 {
-            return None;
-        }
-        let interval = std::time::Duration::from_secs_f64(1.0 / fps);
-        tracing::info!(
-            fps,
-            frame_ms = format_args!("{:.3}", 1000.0 / fps),
-            "frame pacer enabled (LARP_FPS_CAP): hybrid high-res waitable timer + spin finish"
-        );
-        Some(interval)
-    })
-}
-
 /// Hybrid microsecond frame pacer (RTSS / Special K style): sleeps on a Windows
 /// high-resolution waitable timer until ~1.2 ms before the deadline, then finishes
 /// with `spin_loop()` against `Instant` (QPC) for sub-0.05 ms frame-time stability.
 fn pace_present() {
-    let Some(interval) = fps_cap_interval() else {
+    // larp-Tepes: the limit is read at each present (pslimit), so the F10 menu changes it while playing.
+    let Some(interval) = crate::fpslimit::interval() else {
         return;
     };
     use std::time::{Duration, Instant};
@@ -13341,12 +13323,19 @@ fn pace_present() {
     struct Pacer {
         next: Option<Instant>,
         timer: usize,
+        last: u32,
     }
-    static PACER: std::sync::Mutex<Pacer> = std::sync::Mutex::new(Pacer { next: None, timer: 0 });
+    static PACER: std::sync::Mutex<Pacer> = std::sync::Mutex::new(Pacer { next: None, timer: 0, last: 0 });
     const SPIN_LEAD: Duration = Duration::from_micros(1200);
 
     let mut p = PACER.lock().unwrap_or_else(|e| e.into_inner());
     let now = Instant::now();
+    let limit = crate::fpslimit::limit();
+    if p.last != limit {
+        // A new limit starts its schedule from now, not from the old one's deadline.
+        p.last = limit;
+        p.next = None;
+    }
     let Some(target) = p.next else {
         p.next = Some(now + interval);
         return;

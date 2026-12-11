@@ -1,16 +1,14 @@
 # larp-Tepes
 
-larp-Tepes (by lpTepes) is a fork of `larp`, a compatibility layer that runs an
+larp-Tepes (by lpTepes) is a build of `larp`, a compatibility layer that runs an
 Xbox Series title natively on Windows from files the user supplies. It is a
-modified version of existing GPL-3.0-or-later projects (see Credits); the
-changes are listed below. These builds all grew on top of one another and
-share most of their code, and larp-Tepes unifies three of them: VODKA,
-bandaid and CNF (the `larp` CNF build). The tree started from `dasidk/bandaid`;
-the comments in the code that start with "bandaid" mark that project's changes,
-and git history keeps every original author.
+union of three builds of the project (VODKA, bandaid and CNF), which grew on
+top of one another and share most of their code. It takes the best of each,
+adds more of its own, and keeps the whole under the same license
+(GPL-3.0-or-later; see Credits).
 
-larp-Tepes is built and tested on an NVIDIA GeForce RTX card (RTX 5070 Ti,
-1440p, DLSS with Ray Reconstruction, played with a controller).
+It is built and tested on an NVIDIA GeForce RTX card (RTX 5070 Ti, 1440p, DLSS
+with Ray Reconstruction, played with a controller).
 
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
@@ -18,35 +16,35 @@ developer or publisher.
 
 ## larp-Tepes 0.1.0
 
-First numbered release of the unified build (VODKA 0.5.5 + bandaid + CNF).
+First numbered release of the unified build.
 
-**What it adds on top of the three builds:**
+**What larp-Tepes adds:**
 
-- **Shader translator:** the merged compiler passes in `larp-shader`
-  (`emit/bitcode`, `emit/lower`, bounded scalar reads) and eight compute
-  replacement shaders in `shaders/replace`.
-- **Ray tracing:** `PERFORM_UPDATE` validation, cross-queue ordering of
-  acceleration-structure reads and writes, BLAS compaction on updates, and
-  oversized bottom-level structures placed in a slab. These address cars
-  vanishing and stale structures.
-- **Descriptors:** an owned shift buffer for the view table and a view slack
-  window, which fixes stale fog and cloud tiles.
-- **DLSS Ray Reconstruction:** the `dlssrr` module with the `ndotv` clamp
-  fix, and the moire and water halo fixes.
-- **Visual fixes:** red smoke and the mirror makeup blur.
-- **Streaming and memory:** the DirectStorage request fix, shadow table
-  unregistering, and the write-combined heap mode fix.
+- **Frame limit, changed while you play:** off by default, so the game runs as
+  fast as the card lets it. In the F10 menu (Picture page, "Frame limit") pick
+  30 to 240 frames a second, or off, at any moment. The limiter is a timer
+  with a short spin at the end, for steady frame times, like a limiter such as
+  RTSS. `LARP_FPS_CAP=<fps>` sets it at the start.
+- **Frame time panel (F9):** the 1% low, the 0.1% low and the longest frame
+  now count every frame from the start of the game to its close, not the last
+  minute, so they show how a whole session really went.
+- **Shader translator:** merged compiler passes and replacement compute
+  shaders for the heaviest cases.
+- **Ray tracing:** update validation, ordering between queues, compaction and
+  oversized structures, against cars vanishing and stale structures.
+- **Descriptors and streaming:** fixes for stale fog and cloud tiles, and for
+  storage requests and shadow tables.
+- **DLSS Ray Reconstruction:** its own module, with fixes for moire, water
+  halo and normal-facing errors.
+- **Visual fixes:** red smoke and the mirror makeup blur, among others.
 - **Optional, off by default:** async compute (`LARP_ASYNC_COMPUTE=1`).
-- **Measurement tooling:** an A/B harness for repeated, alternating runs.
+- **Measurement tooling:** `tools\`, with scripts that alternate builds and
+  compare runs.
 
-**Performance, measured on one PC** (Ryzen 7 5700X3D, RTX 5070 Ti, 1440p, DLSS
-Quality with Ray Reconstruction, controller, 150 s per round, builds
-alternated): 42.4 fps over 8 rounds, the same as the build it started from
-(42.5 fps, within noise), and about 7% above VODKA 0.5.5 in the same scene
-(39.6 fps over 5 rounds). The gains of this release are in stability and
-image correctness, not in frame rate. Scene and in-game time vary between
-rounds, so differences under about 3% are not meaningful.
-
+**Results:** in our tests it matched or beat the builds it unifies, with the
+largest differences in stability and image correctness. Frame rate depends on
+the scene, the settings and the card, so run your own test with the tools in
+`tools\`.
 ## Running
 
 This repository is source only. Build it as described under "Building", then:
@@ -386,26 +384,10 @@ Also on by default, each with a way to turn it off:
 
 ## Credits
 
-- **The three builds unified here:** VODKA, bandaid and CNF. They share a
-  common code base, so most of this tree is the work of all three.
-- **[dasidk/bandaid](https://github.com/dasidk/bandaid)** (GPL-3.0-or-later):
-  the tree this repository started from. Comments in the code that start with
-  "bandaid" mark its changes. Its history is kept in this repository.
-- **[CNF-larp-GTA-6](https://github.com/roystonfernz21/CNF-larp-GTA-6)** (the
-  `larp` CNF build, GPL-3.0-or-later): the base of VODKA and one of the three
-  builds merged here.
-- **VODKA** by skuza (v0.5.5, GPL-3.0-or-later): merged into this build, each
-  change credited again in the comments where it is used, including the merged
-  shader compiler passes (`larp-shader`'s `emit/bitcode`), eight compute
-  replacement shaders (`shaders/replace`), the mirror makeup blur fix
-  (`bounded_scalar_reads`), the water halo and moire fixes, the ray tracing
-  update validation and cross-queue ordering, the owned view-table buffer
-  and view slack (larp #5488 and #5522), oversized bottom-level structures in
-  a slab, the DirectStorage request and shadow-table lifetime fixes, and
-  optional async compute (`LARP_ASYNC_COMPUTE=1`, off by default).
-- **xPoiler's FrameWarp** (GPL-3.0): not part of this repository. It can be
-  installed beside the game as a ReShade add-on, and has been tried with this
-  layer; its files are not shipped here.
+- **The three builds unified here (VODKA, bandaid and CNF) and their
+  contributors** (GPL-3.0-or-later): their code is the base of this one, with
+  each original author kept in the git history and the credits below. Comments
+  that start with "bandaid" mark changes made by that project.
 - **Marvisak and the contributors of the upstream project** this is a
   modified version of (GPL-3.0-or-later; so is this version).
 - **Darner** by TrustNo1 and its contributors (GPL-3.0): the mouse and
