@@ -184,7 +184,7 @@ Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' }
 Write-Host "options.ini: $($opt['frame_rate']) frames a second, resolution $($opt['resolution']), stream budget $($opt['stream_budget'])"
 Write-Host "cache: $(if ($env:LARP_CACHE_DIR) { $env:LARP_CACHE_DIR } else { 'larp''s own (%LOCALAPPDATA%\larp\cache)' })"
 Write-Host "log:  $log"
-$diagScript = Join-Path $here 'diag-cpu.ps1'
+$diagScript = Join-Path $here 'tools\diag-cpu.ps1'
 if (Test-Path -LiteralPath $diagScript) {
     Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$diagScript`"", '-Auto') -WindowStyle Minimized
 }
