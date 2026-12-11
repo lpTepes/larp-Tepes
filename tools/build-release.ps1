@@ -52,9 +52,11 @@ if (-not $SkipBuild) {
         if ($LASTEXITCODE -ne 0) { throw "cargo build (tepes-launcher.exe) failed: $LASTEXITCODE" }
         $ErrorActionPreference = 'Stop'
     } finally { Pop-Location }
+    # cargo may find nothing to rebuild; what matters is that no source is newer than the programs.
+    $newest = (@(& git -C $repo ls-files '*.rs' '*.toml' 'Cargo.lock' '*.cpp' '*.h') | ForEach-Object { (Get-Item -LiteralPath (Join-Path $repo $_)).LastWriteTime } | Sort-Object -Descending | Select-Object -First 1)
     foreach ($p in $exe, $launcher) {
-        if ((Get-Item -LiteralPath $p).LastWriteTime -lt $started.AddMinutes(-1)) {
-            throw "$p was not rebuilt by this run. Refusing to package a stale build."
+        if ((Get-Item -LiteralPath $p).LastWriteTime -lt $newest) {
+            throw "$p is older than the newest source ($newest). Refusing to package a stale build."
         }
     }
 }
