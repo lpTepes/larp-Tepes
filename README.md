@@ -18,7 +18,36 @@ developer or publisher.
 
 First numbered release of the unified build.
 
-**What larp-Tepes adds:**
+**What larp-Tepes adds** (on top of the three builds it unifies):
+
+*GPU*
+
+- **Shader compiler:** a much larger optimizer for the translated shaders
+  (dominated-block reuse, bounded scalar reads, join-edge and finite-value
+  passes, many more peepholes) and hand-written replacements for the heaviest
+  compute shaders.
+- **Barriers and queues:** reworked resource barriers, ordering between queues,
+  and optional async compute (`LARP_ASYNC_COMPUTE=1`, off by default).
+- **Ray tracing:** update validation, ordering between queues, BLAS
+  compaction and oversized structures placed in a slab, against cars vanishing
+  and stale structures.
+- **Memory and descriptors:** a reuse of views, a slack window and owned
+  shift buffers for the view table, changes to the texture and pool heaps
+  (overlap limit, block size, card reserve) and to the allocator.
+- **DLSS Ray Reconstruction:** its own module with the guide buffers, the
+  motion and normal inputs and many switches, plus fixes for moire, water halo
+  and back-facing normals. Frame generation was extended as well.
+- **Presenting:** a frame pacer that holds a frame rate steadily (below), and
+  switches for vsync and tearing.
+
+*CPU*
+
+- **Streaming and loading:** fixes and speed-ups in the DirectStorage layer
+  and in the shadow, pipeline and texture paths.
+- **Threads and timing:** diagnosis and tuning of what the layer's threads
+  wait for, with scripts that sample where each thread spends its time.
+
+*Control and display*
 
 - **Frame limit, changed while you play:** off by default, so the game runs as
   fast as the card lets it. In the F10 menu (Picture page, "Frame limit") pick
@@ -26,21 +55,17 @@ First numbered release of the unified build.
   with a short spin at the end, for steady frame times, like a limiter such as
   RTSS. `LARP_FPS_CAP=<fps>` sets it at the start.
 - **Frame time panel (F9):** the 1% low, the 0.1% low and the longest frame
-  now count every frame from the start of the game to its close, not the last
+  count every frame from the start of the game to its close, not the last
   minute, so they show how a whole session really went.
-- **Shader translator:** merged compiler passes and replacement compute
-  shaders for the heaviest cases.
-- **Ray tracing:** update validation, ordering between queues, compaction and
-  oversized structures, against cars vanishing and stale structures.
-- **Descriptors and streaming:** fixes for stale fog and cloud tiles, and for
-  storage requests and shadow tables.
-- **DLSS Ray Reconstruction:** its own module, with fixes for moire, water
-  halo and normal-facing errors.
-- **Visual fixes:** red smoke and the mirror makeup blur, among others.
-- **Optional, off by default:** async compute (`LARP_ASYNC_COMPUTE=1`).
-- **Measurement tooling:** `tools\`, with scripts that alternate builds and
-  compare runs.
+- **Tuned defaults:** crowd, traffic and level-of-detail (also by night), and a
+  Series X preset.
+- **Visual fixes:** red smoke, the mirror makeup blur, stale fog and cloud
+  tiles, among others.
 
+*Tools*
+
+- **`tools\`:** scripts that alternate builds, sweep settings, sample the
+  CPU and compare runs, so each can measure on their own PC.
 **Results:** in our tests it matched or beat the builds it unifies, with the
 largest differences in stability and image correctness. Frame rate depends on
 the scene, the settings and the card, so run your own test with the tools in
