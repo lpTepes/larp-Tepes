@@ -4,7 +4,8 @@
 #   configure.cmd                 asks for the game
 #   configure.cmd -GameDir D:\Games\Title
 #   configure.cmd -GameDir D:\Games\Title\program.exe
-param([string]$GameDir)
+#   configure.cmd -NoRuntimes     does not download DLSS and FSR (scripts\get-runtimes.ps1 does, later)
+param([string]$GameDir, [switch]$NoRuntimes)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSScriptRoot
 
@@ -29,4 +30,10 @@ $GameDir | Set-Content -Encoding utf8 $file
 Write-Host "game: $GameDir"
 # The D3D12 runtime tepes.exe needs, beside it (scripts\agility.ps1).
 & (Join-Path $PSScriptRoot 'agility.ps1')
-Write-Host 'now start series-x.cmd or series-s.cmd'
+# The upscaler runtimes (DLSS for NVIDIA RTX cards, FSR for any card), downloaded from their
+# publishers and checked against pinned hashes (scripts\get-runtimes.ps1). Skip with -NoRuntimes.
+if (-not $NoRuntimes) {
+    try { & (Join-Path $PSScriptRoot 'get-runtimes.ps1') }
+    catch { Write-Warning "the upscaler runtimes were not installed: $($_.Exception.Message) (run scripts\get-runtimes.ps1 again, or start without DLSS and FSR)" }
+}
+Write-Host 'now start series-x.cmd or series-s.cmd (or tepes-launcher.exe)'

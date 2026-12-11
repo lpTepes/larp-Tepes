@@ -70,7 +70,36 @@ First numbered release of the unified build.
 largest differences in stability and image correctness. Frame rate depends on
 the scene, the settings and the card, so run your own test with the tools in
 `tools\`.
-## Running
+## Install (no building)
+
+You need your own copy of the game, unpacked in a folder on a drive of your PC
+(the folder with its `.exe`). Windows 10 or 11 (x64) and a graphics card with
+Direct3D 12 are required. larp-Tepes is built and tested on NVIDIA GeForce RTX
+cards; DLSS needs one, and AMD's FSR is there for other cards (untested).
+
+1. **Download** `larp-tepes-win64.zip` and `SHA256SUMS.txt` from the
+   [Releases](https://github.com/lpTepes/larp-Tepes/releases) page. Compare
+   the hash in `SHA256SUMS.txt` with the one PowerShell gives you:
+   `Get-FileHash -Algorithm SHA256 .\larp-tepes-win64.zip`.
+   (No release for your version yet? Build it, as under "Building".)
+2. **Extract** the ZIP to a folder you can write to, **outside** the game's
+   folder (for example `C:\larp-tepes`).
+3. **Double-click `configure.cmd`.** It asks for the game's folder (or its
+   `.exe`), then downloads Microsoft's Direct3D 12 runtime and the NVIDIA DLSS
+   and AMD FSR runtimes from their publishers, and checks each file's hash and
+   signature before keeping it. Nothing else is downloaded.
+4. **Start the game** with `series-x.cmd` (it sees an Xbox Series X), or open
+   `tepes-launcher.exe`: a window where you pick the game, change the options
+   and press start.
+
+The **first start takes a long time**: the game's shaders are translated and
+compiled once (many minutes, up to half an hour on some PCs) and kept in a cache,
+so later starts take seconds. The window may look idle meanwhile; let it finish.
+
+In game: **F10** opens the settings (upscaler, frame limit and more) and **F9**
+the performance panel. `options.ini` explains each line, and `logs\play.log`
+tells what happened if something fails.
+## Running from source
 
 This repository is source only. Build it as described under "Building", then:
 

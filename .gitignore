@@ -18,3 +18,5 @@
 /tools/sweep-ini.ps1
 /tools/ab-vodka.ps1
 /options.ini.local
+
+/dist/
