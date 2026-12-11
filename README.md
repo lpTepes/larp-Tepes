@@ -3,9 +3,11 @@
 larp-Tepes (by lpTepes) is a fork of `larp`, a compatibility layer that runs an
 Xbox Series title natively on Windows from files the user supplies. It is a
 modified version of existing GPL-3.0-or-later projects (see Credits); the
-changes are listed below. Its direct base is `dasidk/bandaid`; the comments in
-the code that start with "bandaid" mark that project's changes, and git history
-keeps every original author.
+changes are listed below. These builds all grew on top of one another and
+share most of their code, and larp-Tepes unifies three of them: VODKA,
+bandaid and CNF (the `larp` CNF build). The tree started from `dasidk/bandaid`;
+the comments in the code that start with "bandaid" mark that project's changes,
+and git history keeps every original author.
 
 larp-Tepes is built and tested on an NVIDIA GeForce RTX card (RTX 5070 Ti,
 1440p, DLSS with Ray Reconstruction, played with a controller).
@@ -353,11 +355,16 @@ Also on by default, each with a way to turn it off:
 
 ## Credits
 
+- **The three builds unified here:** VODKA, bandaid and CNF. They share a
+  common code base, so most of this tree is the work of all three.
 - **[dasidk/bandaid](https://github.com/dasidk/bandaid)** (GPL-3.0-or-later):
-  the direct base of this fork. Comments in the code that start with
+  the tree this repository started from. Comments in the code that start with
   "bandaid" mark its changes. Its history is kept in this repository.
-- **VODKA** by skuza (v0.5.5, GPL-3.0-or-later): changes ported from it, each
-  credited again in the comments where it is used, including the merged
+- **[CNF-larp-GTA-6](https://github.com/roystonfernz21/CNF-larp-GTA-6)** (the
+  `larp` CNF build, GPL-3.0-or-later): the base of VODKA and one of the three
+  builds merged here.
+- **VODKA** by skuza (v0.5.5, GPL-3.0-or-later): merged into this build, each
+  change credited again in the comments where it is used, including the merged
   shader compiler passes (`larp-shader`'s `emit/bitcode`), eight compute
   replacement shaders (`shaders/replace`), the mirror makeup blur fix
   (`bounded_scalar_reads`), the water halo and moire fixes, the ray tracing
