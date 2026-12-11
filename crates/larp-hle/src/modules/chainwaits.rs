@@ -80,7 +80,7 @@ fn counting() -> bool {
         let on = std::env::var("LARP_SYNC_COUNT").is_ok_and(|v| v.trim() == "1");
         if on {
             start_report();
-            tracing::info!("bandaid synchronisation counts (LARP_SYNC_COUNT=1): the title's waits and signals are counted");
+            tracing::info!("larp-Tepes synchronisation counts (LARP_SYNC_COUNT=1): the title's waits and signals are counted");
         }
         on
     })
@@ -133,7 +133,7 @@ fn spin_limit() -> u32 {
             tracing::info!(
                 us,
                 slow = format_args!("{:#x}", super::placement::slow_processors()),
-                "bandaid synchronisation (LARP_SYNC=spin): a title wait on an event or semaphore the title signals \
+                "larp-Tepes synchronisation (LARP_SYNC=spin): a title wait on an event or semaphore the title signals \
                  watches its signals for at most this long before the host's wait (not on the slower cores)"
             );
         }
@@ -333,7 +333,7 @@ fn count_report() {
                 h.iter().map(|b| format!("{:.1}", b.swap(0, Relaxed) as f64 / frames)).collect::<Vec<_>>().join(" ")
             };
             tracing::info!(
-                "bandaid synchronisation (LARP_SYNC_COUNT=1), the title's calls a frame over {frames:.0} frames: {}; the \
+                "larp-Tepes synchronisation (LARP_SYNC_COUNT=1), the title's calls a frame over {frames:.0} frames: {}; the \
                  objects called on most: {}; single-object waits on signalled handles by length (us: <5 <20 <50 <200 \
                  <1000 more): {}; of those that blocked, from the handle's last signal to the wait's return: {}",
                 parts.join("; "),
@@ -345,7 +345,7 @@ fn count_report() {
         if spin_limit() > 0 {
             let v: Vec<f64> = SPIN.iter().map(|c| c.swap(0, Relaxed) as f64 / frames).collect();
             tracing::info!(
-                "bandaid synchronisation (LARP_SYNC=spin:{}), a frame: {:.1} waits watched, {:.1} signals caught in the \
+                "larp-Tepes synchronisation (LARP_SYNC=spin:{}), a frame: {:.1} waits watched, {:.1} signals caught in the \
                  watch, {:.1} watches ran out, {:.1} waits not watched (long lately, or a slower core); {:.2} ms watching",
                 spin_limit(),
                 v[0],

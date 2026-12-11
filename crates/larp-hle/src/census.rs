@@ -31,7 +31,7 @@ pub(crate) fn on() -> bool {
     *ON.get_or_init(|| {
         let on = std::env::var("LARP_HLE_CENSUS").is_ok_and(|v| v.trim() == "1");
         if on {
-            tracing::info!("bandaid hle calls (LARP_HLE_CENSUS=1): the title's imports are counted, a stub each");
+            tracing::info!("larp-Tepes hle calls (LARP_HLE_CENSUS=1): the title's imports are counted, a stub each");
         }
         on
     })
@@ -45,7 +45,7 @@ fn stubs() -> Option<&'static Stubs> {
                 VirtualAlloc(std::ptr::null(), SLOT * SLOTS, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE)
             } as usize;
             if base == 0 {
-                tracing::warn!("bandaid hle calls: no memory for the stubs; nothing is counted");
+                tracing::warn!("larp-Tepes hle calls: no memory for the stubs; nothing is counted");
                 return None;
             }
             let _ = std::thread::Builder::new().name("larp-hle-census".into()).spawn(report);
@@ -121,7 +121,7 @@ fn report() {
         top.sort_by_key(|t| std::cmp::Reverse(t.1));
         let said: Vec<String> = top.iter().take(25).map(|(k, v)| format!("{k} {:.1}", *v as f64 / frames)).collect();
         tracing::info!(
-            "bandaid hle calls (LARP_HLE_CENSUS=1), a frame over {frames:.0} frames: {:.0} calls into the system layer by {} \
+            "larp-Tepes hle calls (LARP_HLE_CENSUS=1), a frame over {frames:.0} frames: {:.0} calls into the system layer by {} \
              imports bound; the most called: {}",
             all as f64 / frames,
             n,

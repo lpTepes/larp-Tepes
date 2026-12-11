@@ -340,7 +340,7 @@ fn tail_report(frames: f64) {
     let v: Vec<u64> = SPOIL.iter().map(|a| a.swap(0, Ordering::Relaxed)).collect();
     let windows: Vec<String> = (0..8).map(|w| format!("{}: {} of {}", w, v[12 + w], v[4 + w])).collect();
     tracing::info!(
-        "bandaid tail forecast (LARP_PAR_WAITS), a frame: lists of {TAIL_NOTES}+ notes translated {:.2}, {:.2} of them with a \
+        "larp-Tepes tail forecast (LARP_PAR_WAITS), a frame: lists of {TAIL_NOTES}+ notes translated {:.2}, {:.2} of them with a \
          table read a translation while recording would have missed (a slot record written after the draw, before the \
          close); reads looked up {:.0}, missed {:.1}; since the last line, missed of looked up by {TAIL_NOTES}-note window: {}",
         v[0] as f64 / frames,
@@ -1498,7 +1498,7 @@ pub(crate) fn report(frames: f64) {
         }
         let aged = AGED.swap(0, Ordering::Relaxed);
         if exec_age_us() > 0 {
-            tracing::info!("bandaid exec age (LARP_EXEC_AGE), a frame: {:.2} lists taken ahead of the line by their age", aged as f64 / frames);
+            tracing::info!("larp-Tepes exec age (LARP_EXEC_AGE), a frame: {:.2} lists taken ahead of the line by their age", aged as f64 / frames);
         }
     }
     if crate::parwaits::extra() {
@@ -1506,7 +1506,7 @@ pub(crate) fn report(frames: f64) {
         let n = v[0].max(1.0);
         let ms = |x: f64| x / 1e6 / frames;
         tracing::info!(
-            "bandaid executes stood (LARP_PAR_WAITS), a frame: {:.2} lists stood for, {:.2} ms; not begun at the execute {:.2} \
+            "larp-Tepes executes stood (LARP_PAR_WAITS), a frame: {:.2} lists stood for, {:.2} ms; not begun at the execute {:.2} \
              ({:.2} ms), under way {:.2} ({:.2} ms); per list stood for: close to translation begun {:.2} ms, translation {:.2} \
              ms, {:.0} notes; run by an execute's help {:.2}, by the execute's thread {:.2} a frame; ms stood by the list's rank \
              among the frame's closes: <50 {:.2}, 50-99 {:.2}, 100-199 {:.2}, 200+ {:.2}; by its notes: <500 {:.2}, 500-1999 \
@@ -1588,11 +1588,11 @@ pub(crate) fn report(frames: f64) {
         c[C_SLOT_REWRITES] / frames,
     );
     if exec_order_on() {
-        tracing::info!("bandaid execute order (LARP_EXEC_ORDER=1), a frame: {:.1} lists moved to the front of the line at their execute", c[C_FRONTED] / frames);
+        tracing::info!("larp-Tepes execute order (LARP_EXEC_ORDER=1), a frame: {:.1} lists moved to the front of the line at their execute", c[C_FRONTED] / frames);
     }
     if help_on() {
         tracing::info!(
-            "bandaid execute help (LARP_EXEC_HELP=1), a frame: {:.1} later lists of a submission translated by its thread              while it waited for an earlier one, {:.2} ms; {:.1} waits that ended with no sleep",
+            "larp-Tepes execute help (LARP_EXEC_HELP=1), a frame: {:.1} later lists of a submission translated by its thread              while it waited for an earlier one, {:.2} ms; {:.1} waits that ended with no sleep",
             c[C_HELP_LISTS] / frames,
             c[C_HELP_NS] / 1e6 / frames,
             c[C_HELP_NO_WAIT] / frames,

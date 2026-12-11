@@ -276,7 +276,7 @@ pub(crate) fn sources(at: usize, len: usize, out: &mut Vec<Source>) -> bool {
 fn refused_once(what: &str, handle: usize, error: &windows::core::Error) {
     static SAID: AtomicU64 = AtomicU64::new(0);
     if SAID.fetch_add(1, Ordering::Relaxed) < 4 {
-        tracing::warn!(section = format_args!("{handle:#x}"), %error, "bandaid in place (LARP_INPLACE): {what}");
+        tracing::warn!(section = format_args!("{handle:#x}"), %error, "larp-Tepes in place (LARP_INPLACE): {what}");
     }
 }
 
@@ -288,7 +288,7 @@ pub(crate) fn line(frames: f64) {
     let s: [f64; 9] = std::array::from_fn(|k| STATS[k].swap(0, Ordering::Relaxed) as f64 / frames);
     let kept: [u64; 3] = [HEAPS, PLACED, GONE].map(|k| STATS[k].load(Ordering::Relaxed));
     tracing::info!(
-        "bandaid in place (LARP_INPLACE={:?}), a frame, cache write-backs and transient releases of the fed heap: in place {:.1} \
+        "larp-Tepes in place (LARP_INPLACE={:?}), a frame, cache write-backs and transient releases of the fed heap: in place {:.1} \
          ranges {:.0} KiB; copied as before {:.1} ranges {:.0} KiB, of them not shown by views {:.1}, not a section committed \
          whole {:.1}, heap refused {:.1}, buffer refused {:.1}, no host {:.1}; so far {} heaps opened, {} buffers placed, {} \
          sections let go",
@@ -327,7 +327,7 @@ pub(crate) fn probe_heap(device: &ID3D12Device, start: usize, end: usize) {
         e.2 += 1;
     }
     tracing::info!(
-        "bandaid in place probe: the fed heap {start:#x}..{end:#x} ({} KiB): views show {} ({} KiB reached), {} runs over {} sections",
+        "larp-Tepes in place probe: the fed heap {start:#x}..{end:#x} ({} KiB): views show {} ({} KiB reached), {} runs over {} sections",
         (end - start) >> 10,
         if shown { "all of it" } else { "not all of it" },
         (reached - start) >> 10,
@@ -345,7 +345,7 @@ pub(crate) fn probe_heap(device: &ID3D12Device, start: usize, end: usize) {
         let (low, bytes, n) = by_section[&handle];
         let Some((size, whole)) = about else {
             tracing::info!(
-                "bandaid in place probe: section {handle:#x}: not among those made since the switch was read; shows {} KiB of the heap \
+                "larp-Tepes in place probe: section {handle:#x}: not among those made since the switch was read; shows {} KiB of the heap \
                  in {n} runs from offset {low:#x}",
                 bytes >> 10
             );
@@ -381,7 +381,7 @@ pub(crate) fn probe_heap(device: &ID3D12Device, start: usize, end: usize) {
             }
         };
         tracing::info!(
-            "bandaid in place probe: section {handle:#x} of {} KiB, {}; shows {} KiB of the heap in {n} runs from offset {low:#x}: {answer}",
+            "larp-Tepes in place probe: section {handle:#x} of {} KiB, {}; shows {} KiB of the heap in {n} runs from offset {low:#x}: {answer}",
             size >> 10,
             if whole { "committed whole" } else { "reserved" },
             bytes >> 10
@@ -389,7 +389,7 @@ pub(crate) fn probe_heap(device: &ID3D12Device, start: usize, end: usize) {
     }
     // SAFETY: a device of the host's.
     let removed = unsafe { device.GetDeviceRemovedReason() };
-    tracing::info!("bandaid in place probe: done, the device's removed reason {removed:?}");
+    tracing::info!("larp-Tepes in place probe: done, the device's removed reason {removed:?}");
 }
 
 /// The kinds of memory in `[from, to)` by `VirtualQuery`, summed (the probe, where views do not show
@@ -409,7 +409,7 @@ fn memory_kinds(from: usize, to: usize) {
         at = end.max(at + 1);
     }
     let words: Vec<String> = kinds.iter().map(|(&(t, s), &n)| format!("type {t:#x} state {s:#x}: {} KiB", n >> 10)).collect();
-    tracing::info!("bandaid in place probe: the heap's memory views do not show, by kind: {}", words.join("; "));
+    tracing::info!("larp-Tepes in place probe: the heap's memory views do not show, by kind: {}", words.join("; "));
 }
 
 #[cfg(test)]

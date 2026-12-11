@@ -2536,7 +2536,7 @@ mod tests {
     /// unset for `default`, then red, amber, white, magenta, off) keeps its
     /// meaning; `off` (and `0`) leaves the pad's own colour, as before.
     #[test]
-    fn bandaid_lightbar_values_keep_their_meaning() {
+    fn tepes_lightbar_values_keep_their_meaning() {
         use LightbarSpec::{Dynamic, Fixed, Leave};
         assert_eq!(parse_lightbar_spec(None), Dynamic);
         assert_eq!(parse_lightbar_spec(Some("default")), Dynamic);
@@ -2569,7 +2569,7 @@ mod tests {
     /// `LARP_DS_TRIGGERS` as `launch.ps1` sets it (`ds_triggers` on: 1, off:
     /// 0, auto: unset) keeps its meaning.
     #[test]
-    fn bandaid_trigger_values_keep_their_meaning() {
+    fn tepes_trigger_values_keep_their_meaning() {
         assert_eq!(parse_trigger_setting(Some("1")), TriggerSetting::ForceOn);
         assert_eq!(parse_trigger_setting(Some("0")), TriggerSetting::Off);
         assert_eq!(parse_trigger_setting(Some("off")), TriggerSetting::Off);

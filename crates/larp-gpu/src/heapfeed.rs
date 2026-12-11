@@ -456,7 +456,7 @@ pub(crate) fn takes_line(frames: f64) {
     let same: [f64; 4] = std::array::from_fn(|k| SAME[k].swap(0, Ordering::Relaxed) as f64);
     if same[0] > 0.0 {
         tracing::info!(
-            "bandaid feed takes, the same bytes again (one take in 16 hashed against its last sampled take of the same              range), since the last line: {:.0} sampled, {:.0} KiB; of them the same as last time {:.0} ({:.0} %), {:.0} KiB              ({:.0} %)",
+            "larp-Tepes feed takes, the same bytes again (one take in 16 hashed against its last sampled take of the same              range), since the last line: {:.0} sampled, {:.0} KiB; of them the same as last time {:.0} ({:.0} %), {:.0} KiB              ({:.0} %)",
             same[0],
             same[1] / 1024.0,
             same[2],
@@ -474,7 +474,7 @@ pub(crate) fn takes_line(frames: f64) {
         .map(|i| format!("{} {:.1} copies, {:.0} KiB, {:.3} ms", NAMES[i], t[i][1], t[i][2] / 1024.0, t[i][0] / 1e6))
         .collect();
     tracing::info!(
-        "bandaid feed takes (LARP_PAR_WAITS), the fed heap's announcements' copies of title bytes into upload memory by event, a frame: {}; in all {:.1} copies, {:.0} KiB, {:.3} ms",
+        "larp-Tepes feed takes (LARP_PAR_WAITS), the fed heap's announcements' copies of title bytes into upload memory by event, a frame: {}; in all {:.1} copies, {:.0} KiB, {:.3} ms",
         each.join("; "),
         t.iter().map(|t| t[1]).sum::<f64>(),
         t.iter().map(|t| t[2]).sum::<f64>() / 1024.0,
@@ -762,7 +762,7 @@ fn probe_line(frames: f64) {
     let a = APART_TAKES.each_ref().map(|c| c.swap(0, Ordering::Relaxed) as f64 / frames);
     if a[1] > 0.0 {
         tracing::info!(
-            "bandaid feed copying thread (LARP_FEED_COPY=apart), a frame: {:.1} copies, {:.0} KiB, {:.3} ms of its own time",
+            "larp-Tepes feed copying thread (LARP_FEED_COPY=apart), a frame: {:.1} copies, {:.0} KiB, {:.3} ms of its own time",
             a[1],
             a[2] / 1024.0,
             a[0] / 1e6
@@ -777,7 +777,7 @@ fn probe_line(frames: f64) {
         .map(|i| format!("{} {:.1} copies ({:.0} KiB), {:.2} changed ({:.1} KiB)", NAMES[i], p[i][0], p[i][1] / 1024.0, p[i][2], p[i][3] / 1024.0))
         .collect();
     tracing::info!(
-        "bandaid feed probe (LARP_FEED_PROBE=1), a frame, copies whose title memory at the send was no longer what was taken at the announcement, by event: {}",
+        "larp-Tepes feed probe (LARP_FEED_PROBE=1), a frame, copies whose title memory at the send was no longer what was taken at the announcement, by event: {}",
         each.join("; ")
     );
 }
@@ -2703,7 +2703,7 @@ fn prepared_line(frames: f64) {
         return;
     }
     tracing::info!(
-        "bandaid feed prepared (LARP_FEED_SEND=prepared), a frame: the feed's thread prepared {:.1} batches of {:.1} copies in {:.1} lists; {:.1} sends executed prepared lists; the sends' tails held {:.1} copies; {:.2} sends waited for a batch in the feed thread's hand, {:.3} ms",
+        "larp-Tepes feed prepared (LARP_FEED_SEND=prepared), a frame: the feed's thread prepared {:.1} batches of {:.1} copies in {:.1} lists; {:.1} sends executed prepared lists; the sends' tails held {:.1} copies; {:.2} sends waited for a batch in the feed thread's hand, {:.3} ms",
         c[0],
         c[1],
         c[2],
@@ -3061,7 +3061,7 @@ pub(crate) fn tickets_line(frames: f64) {
     }
     let s: Vec<f64> = TICKET_STATS.iter().map(|a| a.swap(0, Ordering::Relaxed) as f64).collect();
     tracing::info!(
-        "bandaid feed tickets (LARP_FEED_PATH=tickets), a frame: {:.0} announcements, {:.0} copies gathered; gathers that \
+        "larp-Tepes feed tickets (LARP_FEED_PATH=tickets), a frame: {:.0} announcements, {:.0} copies gathered; gathers that \
          waited for announcements still copying {:.2}, {:.3} ms",
         s[0] / frames,
         s[1] / frames,
@@ -3070,7 +3070,7 @@ pub(crate) fn tickets_line(frames: f64) {
     );
     let f: Vec<f64> = FT.iter().map(|a| a.swap(0, Ordering::Relaxed) as f64 / frames).collect();
     tracing::info!(
-        "bandaid feed thread (tickets), a frame: wakes by count {:.1}, by the 1 ms timer {:.1}; prepares that took copies          {:.1}, took none {:.1}, refused for a submission in its send {:.1}; copies gathered by the feed thread {:.0}, by          submissions {:.0}; gathers cut below the counter {:.1}; ms asleep {:.2}, at work {:.2}",
+        "larp-Tepes feed thread (tickets), a frame: wakes by count {:.1}, by the 1 ms timer {:.1}; prepares that took copies          {:.1}, took none {:.1}, refused for a submission in its send {:.1}; copies gathered by the feed thread {:.0}, by          submissions {:.0}; gathers cut below the counter {:.1}; ms asleep {:.2}, at work {:.2}",
         f[FT_COUNT], f[FT_TIMER], f[FT_DID], f[FT_DIDNT], f[FT_SUBMITTING], f[FT_BY_FEED], f[FT_BY_SUBMISSION], f[FT_CUT_SHORT],
         f[FT_SLEPT_US] / 1000.0, f[FT_WORK_US] / 1000.0
     );
@@ -3368,7 +3368,7 @@ fn shards_line(frames: f64) {
     }
     let s: Vec<f64> = SHARD_STATS.iter().map(|a| a.swap(0, Ordering::Relaxed) as f64 / frames).collect();
     tracing::info!(
-        "bandaid feed shards (LARP_HEAPFEED_SHARDS={}), a frame: {:.0} announcements, {:.0} pieces queued ({:.0} in \
+        "larp-Tepes feed shards (LARP_HEAPFEED_SHARDS={}), a frame: {:.0} announcements, {:.0} pieces queued ({:.0} in \
          place); copies gathered by the feed's thread {:.0}, by submissions {:.0}; submissions' gathers that waited \
          for copies still being taken {:.2}, {:.3} ms; shard locks found held {:.1}, {:.3} ms stood",
         shards(),

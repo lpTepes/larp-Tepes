@@ -425,7 +425,7 @@ pub(crate) fn batch_line(frames: f64) {
     }
     let s: Vec<f64> = BATCH_STATS.iter().map(|a| a.swap(0, Ordering::Relaxed) as f64 / frames).collect();
     tracing::info!(
-        "bandaid batches (LARP_EXEC_BATCH), a frame: {:.2} executes batched, {:.2} batches sent with {:.1} lists; sent \
+        "larp-Tepes batches (LARP_EXEC_BATCH), a frame: {:.2} executes batched, {:.2} batches sent with {:.1} lists; sent \
          by cause: an execute not batched {:.2}, a Signal on another queue {:.2}, a Wait {:.2}, the present {:.2}, the \
          size {:.2}, the time {:.2}; Signals of the batch's queue taken into it {:.2}",
         s[B_EXECUTES], s[B_SENT], s[B_LISTS], s[F_EXECUTE], s[F_SIGNAL], s[F_WAIT], s[F_PRESENT], s[F_SIZE], s[F_TIME], s[B_SIGNALS]

@@ -356,7 +356,7 @@ pub(crate) fn report(frames: f64) {
     }
     let v: Vec<f64> = STATS.iter().map(|a| a.swap(0, Relaxed) as f64).collect();
     tracing::info!(
-        "bandaid heap ahead (LARP_HEAP_AHEAD), a frame: {:.2} passes made into a list of their own, {:.2} ms each; {:.2} of their \
+        "larp-Tepes heap ahead (LARP_HEAP_AHEAD), a frame: {:.2} passes made into a list of their own, {:.2} ms each; {:.2} of their \
          lists sent ahead of the first list that asked, {:.2} dropped unsent; submitting threads stood for a pass {:.2} times, \
          {:.2} ms (longest {:.1}); lists that asked: {:.1} served by a pass made elsewhere, {:.1} made the pass themselves or \
          found it made inside a list",

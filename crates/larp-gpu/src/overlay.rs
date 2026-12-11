@@ -932,7 +932,7 @@ mod preview {
         let pixels = drawn[0].chunks(4).map(|p| [p[0], p[1], p[2]]).collect();
         bmp(&dir.join("corner-imgui-1440.bmp"), &Picture { width: w, height: h, pixels });
         let mut rows = vec![
-            Row { band: Band::Title, spans: vec![s(1, "bandaid settings", Tone::Heading), s(66, "2/14   F10", Tone::Dim)] },
+            Row { band: Band::Title, spans: vec![s(1, "larp-Tepes settings", Tone::Heading), s(66, "2/14   F10", Tone::Dim)] },
             Row { band: Band::Tabs { shown: 0 }, spans: vec![s(0, "LB  Q", Tone::Dim), s(0, "Picture", Tone::Text), s(0, "Untested", Tone::Text), s(0, "E  RB", Tone::Dim)] },
             Row { band: Band::Rule, spans: vec![] },
         ];

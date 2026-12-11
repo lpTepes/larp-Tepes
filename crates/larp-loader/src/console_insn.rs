@@ -826,13 +826,13 @@ pub(crate) fn round_trip() {
     // DILIH (larp-dilih 1.1): `monitorx` / `mwaitx` replaced at their first fault (LARP_PATCH_WAITS=1).
     if patches_waits() {
         tracing::info!(
-            "bandaid: the title's monitorx and mwaitx are replaced in its code at their first fault by a 3-byte no-op and \
+            "larp-Tepes: the title's monitorx and mwaitx are replaced in its code at their first fault by a 3-byte no-op and \
              pause (LARP_PATCH_WAITS=1, from DILIH); only a processor without them ever gets there"
         );
     }
     if patches() {
         tracing::info!(
-            "bandaid: the title's zeroing loops (clzero / add rax, 40h / cmp rax, register / jb) are replaced in its code at \
+            "larp-Tepes: the title's zeroing loops (clzero / add rax, 40h / cmp rax, register / jb) are replaced in its code at \
              their first fault by a jump to a stub that zeroes with plain stores (LARP_PATCH_CLZERO=1; 16-byte compare-exchange {}); \
              only a processor without clzero ever gets there",
             if std::is_x86_feature_detected!("cmpxchg16b") { "there" } else { "not there: only loops inside one 8-byte word" }
@@ -860,12 +860,12 @@ pub(crate) fn round_trip() {
     let after = larp_tracy::insn::ever();
     let faults = after.0 - before.0;
     if faults == 0 {
-        tracing::info!("bandaid console instructions (LARP_PAR_INSN=1): this processor has clzero ({each:.1} ns each): no exception, nothing done in software for it");
+        tracing::info!("larp-Tepes console instructions (LARP_PAR_INSN=1): this processor has clzero ({each:.1} ns each): no exception, nothing done in software for it");
         return;
     }
     let inside = (after.1 - before.1) as f64 / faults as f64;
     tracing::info!(
-        "bandaid console instructions (LARP_PAR_INSN=1): this processor lacks clzero; one exception for it, from the instruction \
+        "larp-Tepes console instructions (LARP_PAR_INSN=1): this processor lacks clzero; one exception for it, from the instruction \
          to the one after it, takes {:.2} us here ({N} of them on a line of ours), {:.2} us of that inside the handler and {:.2} \
          in the kernel's dispatch and return",
         each / 1000.0,

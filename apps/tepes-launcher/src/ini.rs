@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn set_keeps_layout() {
-        let dir = std::env::temp_dir().join(format!("bandaid-launcher-ini-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tepes-launcher-ini-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("options.ini");
         let text = "; head\r\n\r\n; rate\r\nframe_rate   =  60   ; note\r\nresolution = \"default\"\r\n";

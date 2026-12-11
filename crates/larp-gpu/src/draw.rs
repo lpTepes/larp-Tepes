@@ -2171,7 +2171,7 @@ pub(crate) mod hostcalls {
                 MODE.store(m, Relaxed);
                 if m == 1 {
                     tracing::info!(
-                        "bandaid host calls (LARP_HOST_DEDUPE=1): topology, viewports, scissors, blend factor, stencil \
+                        "larp-Tepes host calls (LARP_HOST_DEDUPE=1): topology, viewports, scissors, blend factor, stencil \
                          reference, depth bounds and render targets are sent to a host list only when it has other ones"
                     );
                 }
@@ -2247,7 +2247,7 @@ pub(crate) mod hostcalls {
         let pairs: Vec<String> =
             PAIR_NAMES.iter().enumerate().map(|(k, name)| format!("{name} {:.0} / {:.0}", c[2 * k], c[2 * k + 1])).collect();
         tracing::info!(
-            "bandaid host calls (LARP_PAR_WAITS, LARP_HOST_DEDUPE={}), a frame, over {:.0} lists: sent / found on the host \
+            "larp-Tepes host calls (LARP_PAR_WAITS, LARP_HOST_DEDUPE={}), a frame, over {:.0} lists: sent / found on the host \
              list already ({}): {}; pipeline sets {:.0}, root signature sets {:.0}, heap sets {:.0}; indirect executions \
              {:.0} ({:.0} with a count buffer), {:.0} right after another of the list with no call between, {:.0} of them \
              with the same signature and no count buffer, {:.0} of them reading the records right after the other's in \

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Amostrador de pilha dos threads mais pesados do bandaid.exe (onde cada um gasta CPU).
+  Amostrador de pilha dos threads mais pesados do tepes.exe (onde cada um gasta CPU).
 
 .USAGE
   Com o jogo em gameplay:
@@ -9,7 +9,7 @@
 
   Cada amostra pausa o thread por alguns microssegundos (SuspendThread), le onde ele executa
   (RIP) e as 96 palavras do topo da pilha, e o solta. O RIP vira modulo!funcao pelos simbolos
-  (bandaid.pdb ao lado do exe; os do Windows se houver). O codigo do jogo nao tem simbolos: sai
+  (tepes.pdb ao lado do exe; os do Windows se houver). O codigo do jogo nao tem simbolos: sai
   como titulo+offset, e para amostras dentro da camada ou do Windows, o primeiro endereco de
   retorno do jogo na pilha diz de onde no jogo a chamada veio (heuristica: le a pilha crua).
 #>
@@ -270,7 +270,7 @@ public static class StackSampler {
                     chainHits.TryGetValue(ch, out c); chainHits[ch] = c + 1;
                     string fn = Name(rips[i][j]);
                     string kk = fn + " chave=0x" + keys[i][j].ToString("x");
-                    // Uma chave que e endereco dentro de um modulo (ex.: dado do bandaid.exe) vira nome de simbolo.
+                    // Uma chave que e endereco dentro de um modulo (ex.: dado do tepes.exe) vira nome de simbolo.
                     if (keys[i][j] > 0x10000UL && ModOf(keys[i][j]) != null) kk += " (" + Name(keys[i][j]) + ")";
                     keyHits.TryGetValue(kk, out c); keyHits[kk] = c + 1;
                     for (int o = 0; o < tids.Length; o++) {
@@ -321,8 +321,8 @@ public static class StackSampler {
 }
 "@
 
-$proc = Get-Process -Name 'bandaid' -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $proc) { Write-Error "bandaid.exe nao esta rodando. Abra o jogo e entre no gameplay."; exit 1 }
+$proc = Get-Process -Name 'tepes' -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $proc) { Write-Error "tepes.exe nao esta rodando. Abra o jogo e entre no gameplay."; exit 1 }
 
 # Onde o loader mapeou o exe do jogo (play.log) e o tamanho da imagem (cabecalho PE do arquivo).
 $playLog = Join-Path $logsDir 'play.log'

@@ -352,7 +352,7 @@ fn opus_report() {
     let w: [u64; 3] = std::array::from_fn(|i| ahead::WAIT[i].swap(0, Relaxed));
     if ahead::on() {
         tracing::info!(
-            "bandaid audio waits (LARP_APU_AHEAD; helper {}): the title's dequeues that waited for the layer's thread \
+            "larp-Tepes audio waits (LARP_APU_AHEAD; helper {}): the title's dequeues that waited for the layer's thread \
              {:.1} a second, {:.2} ms a second in all, longest {:.0} us",
             if helper_fast() { "fast" } else { "background" },
             w[0] as f64 / secs,
@@ -363,7 +363,7 @@ fn opus_report() {
     let d: [f64; 4] = std::array::from_fn(|i| DECODES[i].swap(0, Relaxed) as f64);
     let per = |n: f64, ns: f64| if n > 0.0 { ns / n / 1e3 } else { 0.0 };
     tracing::info!(
-        "bandaid opus (LARP_OPUS): commands run ahead by the layer's thread {} and by a dequeue {} since the start, the \
+        "larp-Tepes opus (LARP_OPUS): commands run ahead by the layer's thread {} and by a dequeue {} since the start, the \
          thread's ms {:.1}, dequeues that waited for the thread {} (LARP_APU_AHEAD); opus-pure {:.0} decodes a second, {:.1} us each; libopus {:.0} a second, {:.1} us each; \
          compared since the start {}, differing {} / {} / {} (under 64 bytes / under 256 / more)",
         ahead::RUN[0].load(Relaxed),
@@ -1115,7 +1115,7 @@ mod par {
         AMOUNT_NS.store(ns, Relaxed);
         MODE.store(mode, Relaxed);
         if mode != OFF {
-            tracing::info!("bandaid audio decoder (LARP_PAR_APU_DELAY): {}", said());
+            tracing::info!("larp-Tepes audio decoder (LARP_PAR_APU_DELAY): {}", said());
         }
         mode != OFF
     }
@@ -1216,7 +1216,7 @@ mod par {
         let seconds = (now - last) as f64 / 1e9;
         let a_frame = |n: u64| n as f64 / frames.max(1) as f64;
         tracing::info!(
-            "bandaid audio decoder (LARP_PAR_APU_DELAY: {}), a frame over {frames} frames in {seconds:.1} s: {:.0} XApuEnqueueCommand \
+            "larp-Tepes audio decoder (LARP_PAR_APU_DELAY: {}), a frame over {frames} frames in {seconds:.1} s: {:.0} XApuEnqueueCommand \
              calls, {:.0} packets decoded in {:.2} ms, {:.2} s of sound decoded a second; {:.1} delays made, {:.2} ms in them; the calling \
              thread {} ({} calls came from another thread than the call before); results: {:.0} taken, each {:.2} ms after it was \
              queued (the longest {:.1} ms), the most standing at once {waiting_most}; in all {} commands refused for a full stream queue, \

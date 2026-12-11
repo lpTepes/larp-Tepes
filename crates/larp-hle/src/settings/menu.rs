@@ -381,7 +381,7 @@ fn show(s: &State) {
     // change the page at its ends (pad and keyboard, as the series' menus
     // show them).
     let right = format!("{}/{}   F10", at + 1, list.len());
-    rows.push(row(Band::Title, vec![span(1, "bandaid settings", Tone::Heading), span(COLUMNS - right.len() as u16, right, Tone::Dim)]));
+    rows.push(row(Band::Title, vec![span(1, "larp-Tepes settings", Tone::Heading), span(COLUMNS - right.len() as u16, right, Tone::Dim)]));
     let mut tabs = vec![span(0, "LB  Q", Tone::Dim)];
     tabs.extend(PAGES.iter().map(|page| span(0, page.name(), Tone::Text)));
     tabs.push(span(0, "E  RB", Tone::Dim));

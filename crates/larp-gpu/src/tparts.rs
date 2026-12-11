@@ -426,10 +426,10 @@ pub(crate) fn line(frames: f64) {
         .collect();
     let c: Vec<u64> = COUNTS.iter().map(|c| c.swap(0, Relaxed)).collect();
     if !SAID.swap(true, Relaxed) {
-        tracing::info!("bandaid translation parts: the time-stamp counter runs {per_us:.1} ticks a microsecond");
+        tracing::info!("larp-Tepes translation parts: the time-stamp counter runs {per_us:.1} ticks a microsecond");
     }
     tracing::info!(
-        "bandaid translation parts (LARP_PAR_WAITS), ms of processor and calls a frame, each part inclusive of those \
+        "larp-Tepes translation parts (LARP_PAR_WAITS), ms of processor and calls a frame, each part inclusive of those \
          inside it: {}; entries built by stand {:.0}, list_entry lookups {:.0}, of them a (record, class) seen before in \
          the same host list {:.0} ({:.0}%); list_entry answered from the list's bits at once {:.0}, took a staged view {:.0}; table builds {:.0}, of them a table (shape and records) the same host list built before {:.0} ({:.0}%), one built before in the frame on the same thread {:.0} ({:.0}%); binds with nothing changed since the last at their bind point {:.0} of {:.0}; the repeating builds (same host list): {:.0} entries of which {:.0} walked (not carried), build branch {:.2} ms of {:.2} ms for all builds, put {:.0} times {:.2} ms; host pipeline sets: first in their host list {:.0} ({:.2} ms), again {:.0} ({:.2} ms), with the title's pipeline unchanged since the list's last set (larp's variants) {:.0} ({:.2} ms); the longest deferred list since the last line, ms: {}",
         parts.join("; "),

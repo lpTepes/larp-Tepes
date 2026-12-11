@@ -161,7 +161,7 @@ pub fn yield_on() -> bool {
         if on {
             let ids = lowest_sets();
             tracing::info!(
-                "bandaid yield (LARP_YIELD=1): background work at below-normal priority, preferring {} processors of the lowest efficiency class",
+                "larp-Tepes yield (LARP_YIELD=1): background work at below-normal priority, preferring {} processors of the lowest efficiency class",
                 ids.len()
             );
         }
@@ -316,7 +316,7 @@ pub(crate) fn smt_on() -> bool {
             tracing::info!(
                 on,
                 host = smt_sets().as_ref().map_or("no second hardware threads on the fast cores", |s| s.said.as_str()),
-                "bandaid: LARP_CORES=smt: the title's frame-critical threads prefer the fast cores whole (an ideal \
+                "larp-Tepes: LARP_CORES=smt: the title's frame-critical threads prefer the fast cores whole (an ideal \
                  processor on a primary), every other thread of the title's and the layer's throughput threads the \
                  siblings and the slower classes"
             );
@@ -437,7 +437,7 @@ pub(crate) fn slow_first() -> bool {
                 on,
                 slow = lowest_sets().len(),
                 fast = highest_sets().len(),
-                "bandaid: translators and the layer's throughput threads prefer the slow class while nothing waits for them (LARP_XLATE_PLACE=slow-first)"
+                "larp-Tepes: translators and the layer's throughput threads prefer the slow class while nothing waits for them (LARP_XLATE_PLACE=slow-first)"
             );
         }
         on
@@ -464,7 +464,7 @@ pub fn demand_on() -> bool {
         if demand_asked() {
             tracing::info!(
                 on,
-                "bandaid: LARP_PLACE=demand: worker pools on the slow side, the one worker a critical thread waits for                  raised to the title's level and the fast class until its item is done; an item nobody began done by                  the waiter"
+                "larp-Tepes: LARP_PLACE=demand: worker pools on the slow side, the one worker a critical thread waits for                  raised to the title's level and the fast class until its item is done; an item nobody began done by                  the waiter"
             );
         }
         on
@@ -496,7 +496,7 @@ pub fn throughput_thread() {
     if *FAST.get_or_init(|| {
         let on = std::env::var("LARP_STORAGE_PLACE").is_ok_and(|v| v.trim() == "fast");
         if on {
-            tracing::info!("bandaid: storage threads not placed on the slow side (LARP_STORAGE_PLACE=fast)");
+            tracing::info!("larp-Tepes: storage threads not placed on the slow side (LARP_STORAGE_PLACE=fast)");
         }
         on
     }) {
@@ -535,7 +535,7 @@ fn eco_qos() {
     if !*ON.get_or_init(|| {
         let on = std::env::var("LARP_ECOQOS").is_ok_and(|v| v.trim() == "1");
         if on {
-            tracing::info!("bandaid: throughput threads ask for the efficiency quality of service (LARP_ECOQOS=1)");
+            tracing::info!("larp-Tepes: throughput threads ask for the efficiency quality of service (LARP_ECOQOS=1)");
         }
         on
     }) {
@@ -677,7 +677,7 @@ fn place_plan() -> &'static (Vec<u32>, i32) {
             }
         }
         tracing::info!(
-            "bandaid placement (LARP_PLACE={}, LARP_PLACE_PRIO={}): {said}",
+            "larp-Tepes placement (LARP_PLACE={}, LARP_PLACE_PRIO={}): {said}",
             if !fast { "off" } else if place == "all" { "all (translating threads too)" } else { "fast (not the translating threads)" },
             match prio { 1 => "above", 2 => "highest", _ => "off" },
         );
@@ -923,7 +923,7 @@ fn no_boost_once() {
         }
         // SAFETY: this process's pseudo handle.
         let ok = unsafe { SetProcessPriorityBoost(GetCurrentProcess() as isize, 1) } != 0;
-        tracing::info!(ok, "bandaid: the system's dynamic priority boosts are off for the process (LARP_NO_BOOST=1)");
+        tracing::info!(ok, "larp-Tepes: the system's dynamic priority boosts are off for the process (LARP_NO_BOOST=1)");
     });
 }
 
@@ -942,7 +942,7 @@ pub(crate) fn spill_on() -> bool {
         if asked {
             tracing::info!(
                 on,
-                "bandaid: LARP_CORES=spill: the title's threads under normal priority and the layer's frame threads off the chain                  may run on every processor (nothing on a host of one efficiency class)"
+                "larp-Tepes: LARP_CORES=spill: the title's threads under normal priority and the layer's frame threads off the chain                  may run on every processor (nothing on a host of one efficiency class)"
             );
         }
         on
@@ -996,7 +996,7 @@ fn chain_prio() -> i32 {
         -1 => title_level_cached(),
         p => {
             static SAID: OnceLock<()> = OnceLock::new();
-            SAID.get_or_init(|| tracing::info!("bandaid: chain threads at priority {p} (LARP_CHAIN_PRIO)"));
+            SAID.get_or_init(|| tracing::info!("larp-Tepes: chain threads at priority {p} (LARP_CHAIN_PRIO)"));
             p
         }
     }
@@ -1095,7 +1095,7 @@ pub(crate) fn title_level() -> i32 {
     if LAST.swap(level, Relaxed) != level {
         let all: Vec<String> = levels.iter().map(|(p, n)| format!("{p}: {n}")).collect();
         tracing::info!(
-            "bandaid: the title's top worker level {level} (chain threads with LARP_CHAIN_PRIO=title, lock holders raised to it with LARP_LOCK_BOOST=1); the process's threads by relative priority: {}; threads unbound by LARP_CORES=spill so far {}",
+            "larp-Tepes: the title's top worker level {level} (chain threads with LARP_CHAIN_PRIO=title, lock holders raised to it with LARP_LOCK_BOOST=1); the process's threads by relative priority: {}; threads unbound by LARP_CORES=spill so far {}",
             all.join(", "),
             SPILLED.load(Relaxed)
         );
@@ -1132,7 +1132,7 @@ pub(crate) fn chain_thread() {
     let ok = unsafe { SetThreadPriority(GetCurrentThread(), want) } != 0;
     PLACED[2 + usize::from(!ok)].fetch_add(1, Relaxed);
     CHAIN_RAISED.fetch_add(1, Relaxed);
-    tracing::debug!(own, level = want, "bandaid: a chain thread's priority set (LARP_CHAIN_PRIO)");
+    tracing::debug!(own, level = want, "larp-Tepes: a chain thread's priority set (LARP_CHAIN_PRIO)");
 }
 
 /// Chain threads' priorities set ([`chain_thread`]).
@@ -1173,7 +1173,7 @@ pub(crate) fn frame(hwnd: HWND) {
     if was != now {
         LASTED.store(1, Relaxed);
         tracing::info!(
-            "bandaid window: the game's window is now {} ({}); the card scheduler's class of the process: {}",
+            "larp-Tepes window: the game's window is now {} ({}); the card scheduler's class of the process: {}",
             if front { "IN FRONT (the foreground window)" } else { "BEHIND (another process's window is the foreground window)" },
             if was == 0 { "the first presented frame".to_owned() } else { format!("after {lasted} frames the other way") },
             class_name(gpu_class()),
@@ -1234,7 +1234,7 @@ pub(crate) fn start() {
         None => String::new(),
     };
     tracing::info!(
-        "bandaid window (front): the card scheduler's class of the process at the start: {}{said}; host queues' priority {} \
+        "larp-Tepes window (front): the card scheduler's class of the process at the start: {}{said}; host queues' priority {} \
          (LARP_GPU_PRIORITY); the host's processors have {kinds} efficiency class(es)",
         class_name(before),
         queue_priority(),
@@ -1320,7 +1320,7 @@ pub(crate) fn line() {
     };
     let places = format!("{places}{}", smt_said());
     tracing::info!(
-        "bandaid window (front): the game's window was the foreground window at {:.0}% of {all} presents (now {}{}); \
+        "larp-Tepes window (front): the game's window was the foreground window at {:.0}% of {all} presents (now {}{}); \
          asks that found the thread on a processor of a lower efficiency class: {places}; the card scheduler's class of the \
          process: {}; the frames as DXGI tells: {mode}",
         f64::from(front) * 100.0 / f64::from(all),
@@ -1352,7 +1352,7 @@ fn burn_plan() -> Option<(usize, u64, u8, u8)> {
         let class = match *class { "fast" => 1, "slow" => 2, _ => 0 };
         let prio = match *prio { "below" => 1, "title" => 2, _ => 0 };
         tracing::info!(threads = n, ms, class = ["any", "fast", "slow"][class as usize], prio = ["normal", "below", "title"][prio as usize],
-            "bandaid: threads that spin after every present, a measuring load (LARP_BURN)");
+            "larp-Tepes: threads that spin after every present, a measuring load (LARP_BURN)");
         Some((n.min(32), ms.min(200), class, prio))
     })
 }
@@ -1406,7 +1406,7 @@ fn burn_presented() {
                     BURNT.fetch_add(1, Relaxed);
                     if i == 0 && said.elapsed().as_secs() >= 5 {
                         said = std::time::Instant::now();
-                        tracing::info!(spins = BURNT.swap(0, Relaxed), level, "bandaid burn (LARP_BURN): spins in the last 5 s, all threads");
+                        tracing::info!(spins = BURNT.swap(0, Relaxed), level, "larp-Tepes burn (LARP_BURN): spins in the last 5 s, all threads");
                     }
                 }
             });

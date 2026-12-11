@@ -1072,7 +1072,7 @@ pub(crate) fn par_report(frames: f64) {
         if ok { (m.PrivateUsage as f64 / f64::from(1u32 << 30), m.WorkingSetSize as f64 / f64::from(1u32 << 30)) } else { (0.0, 0.0) }
     };
     tracing::info!(
-        "bandaid arena (LARP_PAR_WAITS), a frame: commits {:.1}, decommits {:.1}, {:.3} ms in them; given back kept \
+        "larp-Tepes arena (LARP_PAR_WAITS), a frame: commits {:.1}, decommits {:.1}, {:.3} ms in them; given back kept \
          committed {:.1}, kept pages handed out again {:.1}; kept now {:.1} MB of {} MB (LARP_ARENA_KEEP); arena \
          committed {:.0} MB; the process: committed {private:.2} GB, in RAM {working:.2} GB",
         c[0],

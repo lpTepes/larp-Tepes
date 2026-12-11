@@ -1,5 +1,5 @@
 [package]
-name = "bandaid-launcher"
+name = "tepes-launcher"
 description = "larp-Tepes's launcher: options.ini, game-dir.txt and the start of the game, in a window drawn like the in-game settings menu (larp-imgui)."
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "bandaid-launcher"
+name = "tepes-launcher"
 path = "src/main.rs"
 
 [dependencies]

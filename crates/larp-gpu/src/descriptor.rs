@@ -820,7 +820,7 @@ fn normalize_placed_desc(unordered: bool, desc: &[u32; 16]) -> [u32; 16] {
             3 => 5,  // Texture1DArray
             4 => 4,  // Texture2D
             5 => 6,  // Texture2DArray
-            6 => 3,  // Texture2DMS (bandaid: Darner's `normal_placed`, via larp-dilih)
+            6 => 3,  // Texture2DMS (larp-Tepes: Darner's `normal_placed`, via larp-dilih)
             7 => 4,  // Texture2DMSArray (the same)
             8 => 5,  // Texture3D
             _ => 10, // Unknown dimension: keep all 10 view words

@@ -1522,7 +1522,7 @@ pub(crate) fn par_report(frames: f64) {
         (runs.iter().sum::<usize>(), runs.iter().copied().max().unwrap_or(0), s.pieces.len())
     });
     tracing::info!(
-        "bandaid pieces (LARP_PAR_WAITS{}), a frame: made {:.1} ({:.3} ms, of it finding room {:.3}, bytes up {:.3}), released {:.1} \
+        "larp-Tepes pieces (LARP_PAR_WAITS{}), a frame: made {:.1} ({:.3} ms, of it finding room {:.3}, bytes up {:.3}), released {:.1} \
          ({:.3} ms in {:.1} calls of releases); bytes up read in place {:.1}, through the kernel {:.1}; now {live} pieces, {runs} free \
          runs in the large buffers (most in one {most})",
         if fast() { ", LARP_PIECES=fast" } else { "" },

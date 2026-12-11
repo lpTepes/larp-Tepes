@@ -506,7 +506,7 @@ pub(crate) fn par_report(frames: f64) {
     let n: [f64; 3] = std::array::from_fn(|i| PAR_MADE[i].swap(0, Relaxed) as f64 / frames);
     let ms: [f64; 3] = std::array::from_fn(|i| PAR_MADE_NS[i].swap(0, Relaxed) as f64 / 1e6 / frames);
     tracing::info!(
-        "bandaid host textures made (LARP_PAR_WAITS{}), a frame: ahead (texture thread or landing) {:.2} ({:.3} ms), \
+        "larp-Tepes host textures made (LARP_PAR_WAITS{}), a frame: ahead (texture thread or landing) {:.2} ({:.3} ms), \
          inside a submission {:.2} ({:.3} ms), at a slot {:.2} ({:.3} ms)",
         if crate::mips::tex_ahead() { ", LARP_TEX_AHEAD=1" } else { "" },
         n[0],

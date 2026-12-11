@@ -1933,7 +1933,7 @@ pub(crate) mod mirror_ahead {
         }
         let v: Vec<f64> = N.iter().map(|n| n.swap(0, std::sync::atomic::Ordering::Relaxed) as f64).collect();
         tracing::info!(
-            "bandaid mirror ahead (LARP_MIRROR_AHEAD=1), a frame: {:.1} slot makings on the helper, {:.2} joins that waited, {:.3} ms waited",
+            "larp-Tepes mirror ahead (LARP_MIRROR_AHEAD=1), a frame: {:.1} slot makings on the helper, {:.2} joins that waited, {:.3} ms waited",
             v[0] / frames,
             v[1] / frames,
             v[2] / 1e6 / frames
@@ -6214,7 +6214,7 @@ pub(crate) fn presend_line(frames: f64) {
     }
     let s: Vec<u64> = PRESEND_STATS.iter().map(|a| a.swap(0, Ordering::Relaxed)).collect();
     tracing::info!(
-        "bandaid presend (LARP_PRESEND), a frame: {:.2} submissions of no title list, {:.3} ms in all on larp-presend; \
+        "larp-Tepes presend (LARP_PRESEND), a frame: {:.2} submissions of no title list, {:.3} ms in all on larp-presend; \
          skipped for a queue holding lists {:.2}, for the submission lock held {:.2}",
         s[0] as f64 / frames,
         s[1] as f64 / 1000.0 / frames,
@@ -13890,7 +13890,7 @@ impl Meter {
                     && let Some([budget, used, _, shared]) = crate::host::host().and_then(|h| h.video_memory())
                 {
                     tracing::info!(
-                        "bandaid card memory (LARP_PAR_WAITS): the card's own: budget {} MB, in use {} MB; the PC's memory shared with the card: in use {} MB",
+                        "larp-Tepes card memory (LARP_PAR_WAITS): the card's own: budget {} MB, in use {} MB; the PC's memory shared with the card: in use {} MB",
                         budget >> 20,
                         used >> 20,
                         shared >> 20
@@ -13926,7 +13926,7 @@ impl Meter {
             self.caption = Some(buffer);
         }
         let Some(caption) = &self.caption else { return };
-        let text = format!(" | bandaid {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame");
+        let text = format!(" | larp-Tepes {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame");
         let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
         text.push(0);
         // Setting the text waits for the window's thread (a title thread,

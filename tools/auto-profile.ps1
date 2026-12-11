@@ -29,7 +29,7 @@ $logs = Join-Path $here 'logs'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 function Write-Step($m) { Write-Host "[auto] $(Get-Date -Format HH:mm:ss) $m" -ForegroundColor Cyan }
 
-if (Get-Process -Name bandaid -ErrorAction SilentlyContinue) { throw 'bandaid.exe ja esta rodando: feche o jogo antes.' }
+if (Get-Process -Name tepes -ErrorAction SilentlyContinue) { throw 'tepes.exe ja esta rodando: feche o jogo antes.' }
 
 # 1. Backup dos saves.
 $dataDir = $null
@@ -67,10 +67,10 @@ $game = $null
 $deadline = (Get-Date).AddSeconds(90)
 while (-not $game -and (Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 1
-    $game = Get-Process -Name bandaid -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $launcher.StartTime } | Select-Object -First 1
+    $game = Get-Process -Name tepes -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $launcher.StartTime } | Select-Object -First 1
 }
-if (-not $game) { throw 'bandaid.exe nao abriu em 90 s (veja logs\play.log).' }
-Write-Step "bandaid.exe PID $($game.Id); esperando o mundo carregar..."
+if (-not $game) { throw 'tepes.exe nao abriu em 90 s (veja logs\play.log).' }
+Write-Step "tepes.exe PID $($game.Id); esperando o mundo carregar..."
 
 # 4. Espera o mundo.
 $playLog = Join-Path $logs 'play.log'

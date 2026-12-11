@@ -1,5 +1,5 @@
 # Names the game's program in game-dir.txt, in this folder: the .exe given, or the one .exe in the
-# folder given. Then puts the D3D12 runtime beside bandaid.exe (agility.ps1). Started by configure.cmd.
+# folder given. Then puts the D3D12 runtime beside tepes.exe (agility.ps1). Started by configure.cmd.
 #
 #   configure.cmd                 asks for the game
 #   configure.cmd -GameDir D:\Games\Title
@@ -27,6 +27,6 @@ if (Test-Path $GameDir -PathType Container) {
 $file = Join-Path $here 'game-dir.txt'
 $GameDir | Set-Content -Encoding utf8 $file
 Write-Host "game: $GameDir"
-# The D3D12 runtime bandaid.exe needs, beside it (scripts\agility.ps1).
+# The D3D12 runtime tepes.exe needs, beside it (scripts\agility.ps1).
 & (Join-Path $PSScriptRoot 'agility.ps1')
 Write-Host 'now start series-x.cmd or series-s.cmd'

@@ -43,7 +43,7 @@ pub(crate) fn writes(protect: u32) -> bool {
 /// title's to read).
 fn count(which: usize, name: &str) {
     if CALLS[which].fetch_add(1, Relaxed) == 0 {
-        tracing::info!("bandaid: the title's first {name}: its calls are told to the record of writable memory (LARP_INSN_RECORD=1)");
+        tracing::info!("larp-Tepes: the title's first {name}: its calls are told to the record of writable memory (LARP_INSN_RECORD=1)");
     }
 }
 

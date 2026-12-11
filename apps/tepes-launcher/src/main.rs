@@ -7,7 +7,7 @@
 //! Keys: arrows, Enter, Escape, Q/E (or Tab, Page Up/Down) for the pages, R for an option's default, M to
 //! minimise; a pad's d-pad, A, B, Y and shoulders; the mouse on tabs, rows, arrows and keys.
 //!
-//! `bandaid-launcher --screenshot <file.png> [--page game|picture|upscaling|effects|folders|controller|keyboard|play]` draws the window's picture to a
+//! `tepes-launcher --screenshot <file.png> [--page game|picture|upscaling|effects|folders|controller|keyboard|play]` draws the window's picture to a
 //! PNG without opening a window, and starts nothing.
 
 #![windows_subsystem = "windows"]
@@ -139,7 +139,7 @@ struct Paths {
     agility: PathBuf,
 }
 
-/// The MFG Unlocker's DLL where bandaid.exe (`exe`) looks for it (`apps/larp/src/mfg.rs` `find`, in its order),
+/// The MFG Unlocker's DLL where tepes.exe (`exe`) looks for it (`apps/larp/src/mfg.rs` `find`, in its order),
 /// or `None`.
 fn mfg_dll(exe: &Path) -> Option<PathBuf> {
     let mut candidates = Vec::new();
@@ -160,7 +160,7 @@ fn mfg_dll(exe: &Path) -> Option<PathBuf> {
 impl Paths {
     fn find() -> Self {
         // The first folder above the program holding bin\launch.ps1 (a release: the launcher at its top,
-        // bandaid.exe and the scripts in bin) or scripts\launch.ps1 (a source tree: the program in
+        // tepes.exe and the scripts in bin) or scripts\launch.ps1 (a source tree: the program in
         // target\release), else the folder it is started in.
         let exe = std::env::current_exe().ok();
         let scripts_of = |d: &Path| ["bin", "scripts"].into_iter().map(|s| d.join(s)).find(|s| s.join("launch.ps1").is_file());
@@ -170,12 +170,12 @@ impl Paths {
             .or_else(|| std::env::current_dir().ok())
             .unwrap_or_else(|| PathBuf::from("."));
         let scripts = scripts_of(&root).unwrap_or_else(|| root.join("scripts"));
-        // bandaid.exe beside the scripts (a release's bin), else the build's.
-        let release = if scripts.join("bandaid.exe").is_file() { scripts.clone() } else { root.join("target").join("release") };
+        // tepes.exe beside the scripts (a release's bin), else the build's.
+        let release = if scripts.join("tepes.exe").is_file() { scripts.clone() } else { root.join("target").join("release") };
         Self {
             ini: root.join("options.ini"),
             game_file: root.join("game-dir.txt"),
-            exe: release.join("bandaid.exe"),
+            exe: release.join("tepes.exe"),
             runtime: [release.join("D3D12").join("D3D12Core.dll"), release.join("D3D12").join("d3d12SDKLayers.dll")],
             log: root.join("logs").join("play.log"),
             launch: scripts.join("launch.ps1"),
@@ -325,7 +325,7 @@ impl App {
     /// Why the game cannot start as things stand, or the program it starts.
     fn ready(&self) -> Result<PathBuf, String> {
         if !self.paths.exe.is_file() {
-            return Err("bandaid.exe is not built (cargo build --release -p larp)".into());
+            return Err("tepes.exe is not built (cargo build --release -p larp)".into());
         }
         if !self.runtime_ready() {
             return Err("the D3D12 runtime is missing (GAME page)".into());
@@ -452,7 +452,7 @@ impl App {
                 a.to_string_lossy().to_lowercase().starts_with(&b.to_string_lossy().to_lowercase())
             };
             if inside(&dir, &self.paths.root) {
-                self.set_note("The cache and data folders may not be inside bandaid's folder.", Tone::Fixed);
+                self.set_note("The cache and data folders may not be inside larp-Tepes's folder.", Tone::Fixed);
                 return;
             }
         }
@@ -572,7 +572,7 @@ impl App {
                     Some(Err(e)) => ("Not found".to_owned(), true, capital(&e)),
                 };
                 // The file's name only: the picker shows where it is.
-                let about = "The game's program (its .exe), kept in game-dir.txt in bandaid's folder; series-x.cmd and series-s.cmd read it too. Enter opens a file picker at its folder.".to_owned();
+                let about = "The game's program (its .exe), kept in game-dir.txt in larp-Tepes's folder; series-x.cmd and series-s.cmd read it too. Enter opens a file picker at its folder.".to_owned();
                 RowView {
                     row: MenuRow { label: "Game program".into(), value, kind: Kind::Action, fixed, ..Default::default() },
                     about,
@@ -586,7 +586,7 @@ impl App {
                 let value = if self.script_running { "Fetching\u{2026}" } else if ready { "Ready" } else { "Missing" };
                 RowView {
                     row: MenuRow { label: "D3D12 runtime".into(), value: value.into(), kind: Kind::Action, fixed: !ready, ..Default::default() },
-                    about: "Microsoft's D3D12 Agility SDK runtime 1.620.2 (D3D12Core.dll, d3d12SDKLayers.dll) in target\\release\\D3D12, beside bandaid.exe; without it the game stops at its start. Enter runs scripts\\agility.ps1, which downloads it from nuget.org and checks each file's SHA-256 and Microsoft signature; safe to run again.".into(),
+                    about: "Microsoft's D3D12 Agility SDK runtime 1.620.2 (D3D12Core.dll, d3d12SDKLayers.dll) in target\\release\\D3D12, beside tepes.exe; without it the game stops at its start. Enter runs scripts\\agility.ps1, which downloads it from nuget.org and checks each file's SHA-256 and Microsoft signature; safe to run again.".into(),
                     effect: if ready { "Ready: both files are in place.".into() } else { "Missing: the game cannot start without it.".into() },
                     tone: if ready { Tone::Now } else { Tone::Fixed },
                     hints: page_keys(vec![(vec!["A", "Enter"], "Fetch".into(), Act::Activate)]),
@@ -727,7 +727,7 @@ impl App {
             },
             Item::Log => RowView {
                 row: MenuRow { label: "Log".into(), value: "logs\\play.log".into(), kind: Kind::Action, ..Default::default() },
-                about: "logs\\play.log in bandaid's folder: what bandaid writes as the game runs (its output and errors), written anew at each launch. Enter opens it.".into(),
+                about: "logs\\play.log in larp-Tepes's folder: what larp-Tepes writes as the game runs (its output and errors), written anew at each launch. Enter opens it.".into(),
                 effect: if self.paths.log.is_file() { "Enter opens it.".into() } else { "Not written yet.".into() },
                 tone: Tone::Dim,
                 hints: page_keys(vec![(vec!["A", "Enter"], "Open".into(), Act::Activate)]),
@@ -754,7 +754,7 @@ impl App {
             None => sel.tone,
         };
         let menu = MenuView {
-            title: "BANDAID".into(),
+            title: "LARP-TEPES".into(),
             tabs: PAGES.iter().map(|p| p.0.to_owned()).collect(),
             tab_shown: self.page,
             section: PAGES[self.page].0.into(),
@@ -1048,15 +1048,15 @@ fn run() -> windows::core::Result<()> {
             hInstance: instance.into(),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             hIcon: LoadIconW(None, IDI_APPLICATION)?,
-            lpszClassName: w!("bandaid-launcher"),
+            lpszClassName: w!("tepes-launcher"),
             ..Default::default()
         };
         RegisterClassExW(&class);
         let (w0, h0) = window_size(96);
         let hwnd = CreateWindowExW(
             WS_EX_APPWINDOW,
-            w!("bandaid-launcher"),
-            w!("bandaid"),
+            w!("tepes-launcher"),
+            w!("larp-Tepes"),
             STYLE,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -1229,7 +1229,7 @@ fn main() {
     }
     if let Err(e) = run() {
         unsafe {
-            MessageBoxW(None, &HSTRING::from(format!("The launcher could not start: {e}")), w!("bandaid"), MB_ICONERROR);
+            MessageBoxW(None, &HSTRING::from(format!("The launcher could not start: {e}")), w!("larp-Tepes"), MB_ICONERROR);
         }
     }
 }

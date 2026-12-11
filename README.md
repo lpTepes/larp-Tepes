@@ -54,7 +54,7 @@ This repository is source only. Build it as described under "Building", then:
 1. `configure.cmd`: once, names the game: its folder, or its program (the
    `.exe`) when the folder has more than one. It also puts Microsoft's
    D3D12 Agility SDK runtime 1.620.2 (`D3D12Core.dll`, `d3d12SDKLayers.dll`) in
-   `target\release\D3D12\`, beside `bandaid.exe`: it downloads the package
+   `target\release\D3D12\`, beside `tepes.exe`: it downloads the package
    `Microsoft.Direct3D.D3D12` from nuget.org and checks both files' SHA-256
    and Microsoft signature (`scripts\agility.ps1`). Run it again to change
    the game.
@@ -62,8 +62,8 @@ This repository is source only. Build it as described under "Building", then:
    `series-s.cmd` the same, as an Xbox Series S.
    Either keeps the intro video with `-Intro`: `series-x.cmd -Intro`.
 
-Or use the launcher, `target\release\bandaid-launcher.exe` (built with
-`cargo build --release -p bandaid-launcher`): a window drawn like the in-game
+Or use the launcher, `target\release\tepes-launcher.exe` (built with
+`cargo build --release -p tepes-launcher`): a window drawn like the in-game
 settings menu. Its pages choose the game's program (written to `game-dir.txt`
 as `configure.cmd` writes it) and fetch the D3D12 runtime (`scripts\agility.ps1`),
 set every line of `options.ini` (only the values change; the comments stay), and

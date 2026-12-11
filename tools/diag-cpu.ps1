@@ -7,7 +7,7 @@
 .USAGE
   - Automatico (iniciado pelo user.ps1 ao clicar em series-x.cmd):
       powershell -NoProfile -ExecutionPolicy Bypass -File .\diag-cpu.ps1 -Auto
-    Aguarda o bandaid.exe abrir e entrar em gameplay real (draws/frame >= 1500 no play.log),
+    Aguarda o tepes.exe abrir e entrar em gameplay real (draws/frame >= 1500 no play.log),
     espera 5s estabilizar e coleta 20s automaticamente em logs\cpu-diag-latest.txt.
   - Manual:
       .\run-diag-cpu.cmd
@@ -160,22 +160,22 @@ public static class MemMap {
 "@
 
 if ($Auto) {
-    Write-Host "[diag-cpu] Modo automatico: aguardando bandaid.exe iniciar..." -ForegroundColor Cyan
+    Write-Host "[diag-cpu] Modo automatico: aguardando tepes.exe iniciar..." -ForegroundColor Cyan
     $waitStart = Get-Date
     $proc = $null
     while (-not $proc -and ((Get-Date) - $waitStart).TotalSeconds -lt 120) {
-        $proc = Get-Process -Name 'bandaid','larp' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $proc = Get-Process -Name 'tepes','larp' -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $proc) { Start-Sleep -Seconds 1 }
     }
     if (-not $proc) {
-        Write-Host "[diag-cpu] bandaid.exe nao iniciou em 120s. Encerrando." -ForegroundColor Yellow
+        Write-Host "[diag-cpu] tepes.exe nao iniciou em 120s. Encerrando." -ForegroundColor Yellow
         exit 0
     }
-    Write-Host "[diag-cpu] bandaid.exe detectado (PID $($proc.Id)). Aguardando entrar em gameplay (draws/frame >= 1500)..." -ForegroundColor Cyan
+    Write-Host "[diag-cpu] tepes.exe detectado (PID $($proc.Id)). Aguardando entrar em gameplay (draws/frame >= 1500)..." -ForegroundColor Cyan
     while ($true) {
         $proc.Refresh()
         if ($proc.HasExited) {
-            Write-Host "[diag-cpu] bandaid.exe fechou antes de entrar em gameplay." -ForegroundColor Yellow
+            Write-Host "[diag-cpu] tepes.exe fechou antes de entrar em gameplay." -ForegroundColor Yellow
             exit 0
         }
         $ready = $false
@@ -199,9 +199,9 @@ if ($Auto) {
         Start-Sleep -Seconds 2
     }
 } else {
-    $proc = Get-Process -Name 'bandaid','larp' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $proc = Get-Process -Name 'tepes','larp' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $proc) {
-        Write-Error "Processo 'bandaid.exe' nao encontrado. Inicie o jogo primeiro e entre no gameplay."
+        Write-Error "Processo 'tepes.exe' nao encontrado. Inicie o jogo primeiro e entre no gameplay."
         exit 1
     }
 }
@@ -209,7 +209,7 @@ if ($Auto) {
 $proc.Refresh()
 if ($proc.HasExited) { exit 0 }
 
-Write-Host "[diag-cpu] Coletando diagnostico do bandaid.exe (PID $($proc.Id)) por $Seconds segundos..." -ForegroundColor Cyan
+Write-Host "[diag-cpu] Coletando diagnostico do tepes.exe (PID $($proc.Id)) por $Seconds segundos..." -ForegroundColor Cyan
 
 # Snapshot inicial por thread
 $startSnap = @{}
@@ -312,7 +312,7 @@ $maxPages = if ($faultSamples.Count) { [Math]::Round(($faultSamples | Measure-Ob
 $procCommit = [Math]::Round($proc.PrivateMemorySize64 / 1MB, 0)
 
 [void]$sb.AppendLine("--- MEMORIA / PAGINACAO ---")
-[void]$sb.AppendLine("bandaid.exe WorkingSet medio: $avgWs MB | Private/Commit: $procCommit MB")
+[void]$sb.AppendLine("tepes.exe WorkingSet medio: $avgWs MB | Private/Commit: $procCommit MB")
 [void]$sb.AppendLine("Sistema Commit medio: $avgCommit MB / $commitLimitMB MB | Pages/sec: media=$avgPages, pico=$maxPages")
 [void]$sb.AppendLine("  (Pages/sec inclui leitura de arquivos mapeados do jogo; o pagefile abaixo e o que mede falta de RAM)")
 try {

@@ -3972,7 +3972,7 @@ pub(crate) fn pass_split_report(frames: f64) {
     }
     let c: [f64; 3] = std::array::from_fn(|i| PASS_SPLIT[i].swap(0, Relaxed) as f64);
     tracing::info!(
-        "bandaid heap pass makings (LARP_PAR_WAITS), a frame: stood for the made lock {:.3} ms; card buffers (host copies) made inside the pass {:.2}, {:.3} ms",
+        "larp-Tepes heap pass makings (LARP_PAR_WAITS), a frame: stood for the made lock {:.3} ms; card buffers (host copies) made inside the pass {:.2}, {:.3} ms",
         c[0] / 1e6 / frames,
         c[2] / frames,
         c[1] / 1e6 / frames,

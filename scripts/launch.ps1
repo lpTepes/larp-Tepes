@@ -1,4 +1,4 @@
-# Starts the game with larp-Tepes (target\release\bandaid.exe, built as README.md says), in its window,
+# Starts the game with larp-Tepes (target\release\tepes.exe, built as README.md says), in its window,
 # and waits for it to end. Started by series-x.cmd (the game sees an Xbox Series X) and series-s.cmd
 # (which passes -SeriesS); both hand on -Intro, which keeps the game's intro video.
 #
@@ -12,13 +12,13 @@
 param([switch]$Intro, [switch]$SeriesS, [switch]$Diag, [string]$InputScript, [string]$Overrides)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSScriptRoot
-# A release keeps bandaid.exe beside this script (bin\); a source tree builds it into target\release.
-$exe = Join-Path $PSScriptRoot 'bandaid.exe'
-if (-not (Test-Path $exe)) { $exe = Join-Path $here 'target\release\bandaid.exe' }
+# A release keeps tepes.exe beside this script (bin\); a source tree builds it into target\release.
+$exe = Join-Path $PSScriptRoot 'tepes.exe'
+if (-not (Test-Path $exe)) { $exe = Join-Path $here 'target\release\tepes.exe' }
 # -Diag: the measuring build (cargo build --profile diag -p larp --features diagnostics), whose
 # periodic reports include where the process's memory is. Slower than release; for measuring only.
 if ($Diag) {
-    $exe = Join-Path $here 'target\diag\bandaid.exe'
+    $exe = Join-Path $here 'target\diag\tepes.exe'
     if (-not (Test-Path $exe)) { throw "no $exe`: build it first (cargo build --profile diag -p larp --features diagnostics)" }
     $d3d = Join-Path $here 'target\diag\D3D12'
     if (-not (Test-Path $d3d)) { Copy-Item -Recurse (Join-Path $here 'target\release\D3D12') $d3d }
@@ -42,7 +42,7 @@ if (-not (Test-Path $title -PathType Leaf)) { throw "no game at ${title}: run co
 $ini = Join-Path $here 'options.ini'
 $opt = @{ frame_rate = '60'; stream_budget = 'default'; warm_up = 'used'; mfg_unlocker = 'off'; resolution = 'default'; display_mode = 'window'; monitor = 'main'; priority = 'normal'; ds_triggers = 'auto'; ds_lightbar = 'default'; cache_dir = 'default'; data_dir = 'default'; dlss_dir = 'none'; fsr_dir = 'none' }
 # The launcher's other rows: each key's default, its values, and the switches a value sets (a value with none
-# leaves the game's own or the F10 menu's choice). The launcher's table of them is apps\bandaid-launcher\src\ini.rs.
+# leaves the game's own or the F10 menu's choice). The launcher's table of them is apps\tepes-launcher\src\ini.rs.
 $extra = [ordered]@{
     first_person = @{ default = 'default'; values = @('default', 'off', 'on'); sets = @{ 'off' = @('LARP_FIRST_PERSON', '0'); 'on' = @('LARP_FIRST_PERSON', '1') } }
     hdr = @{ default = 'off'; values = @('off', 'on'); sets = @{ 'on' = @('LARP_HDR', '1') } }

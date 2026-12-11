@@ -366,7 +366,7 @@ fn census() {
         single.sort_by_key(|s| std::cmp::Reverse(s.0));
         let by_thread: Vec<String> = single.iter().take(24).map(|(took, id, name)| format!("{id} {name} {:.1}", ms(*took))).collect();
         tracing::info!(
-            "bandaid census (LARP_PAR_WAITS), ms of processor time a frame over {frames:.0} frames, {} threads, {:.1} in all; by \
+            "larp-Tepes census (LARP_PAR_WAITS), ms of processor time a frame over {frames:.0} frames, {} threads, {:.1} in all; by \
              kind: {}; the most on single threads: {}",
             ids.len(),
             ms(all),
@@ -443,7 +443,7 @@ fn waits_by_thread_report(frames: f64) {
             .map(|&(ns, n, tid, role)| format!("thread {tid} ({}) {:.2} waits {:.2} ms", role_name(role), n as f64 / frames, ns as f64 / 1e6 / frames))
             .collect();
         tracing::info!(
-            "bandaid waits by thread (LARP_PAR_WAITS), {name}, a frame: by the thread's roles: {}; the heaviest threads: {}",
+            "larp-Tepes waits by thread (LARP_PAR_WAITS), {name}, a frame: by the thread's roles: {}; the heaviest threads: {}",
             if roles.is_empty() { "none".to_string() } else { roles.join("; ") },
             if top.is_empty() { "none".to_string() } else { top.join("; ") },
         );
@@ -810,7 +810,7 @@ fn line_ms_report() {
         v.iter().zip(&n).map(|(&a, &c)| if c == 0 { "-".to_string() } else { format!("{:.1}", a as f64 / c as f64) }).collect::<Vec<_>>().join(" ")
     };
     tracing::info!(
-        "bandaid translators' line (LARP_PAR_WAITS), by the millisecond after the present (the 48th has all later), the \
+        "larp-Tepes translators' line (LARP_PAR_WAITS), by the millisecond after the present (the 48th has all later), the \
          mean at a list put in or a job taken: lists waiting: {}; translating threads idle: {}",
         mean(&w),
         mean(&i)
@@ -1093,7 +1093,7 @@ pub(crate) fn report(frames: f64) {
         waits_by_thread_report(frames);
     }
     if let Some(said) = larp_tracy::locks::report(frames) {
-        tracing::info!("bandaid older locks (LARP_PAR_WAITS), a frame over {frames:.0} frames, by the kind of thread that took them: {said}");
+        tracing::info!("larp-Tepes older locks (LARP_PAR_WAITS), a frame over {frames:.0} frames, by the kind of thread that took them: {said}");
     }
     {
         let mut us = std::mem::take(&mut *FRAMES_US.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1147,7 +1147,7 @@ pub(crate) fn report(frames: f64) {
                 })
                 .collect();
             tracing::info!(
-                "bandaid slow frames (LARP_PAR_WAITS): {} of {} frames over 1.5 times the median ({:.2} ms), their mean {:.2} \
+                "larp-Tepes slow frames (LARP_PAR_WAITS): {} of {} frames over 1.5 times the median ({:.2} ms), their mean {:.2} \
                  ms against {:.2} of the other {}; what larp did in a slow frame / in another: {}",
                 slow.len(),
                 rows.len(),
@@ -1165,34 +1165,34 @@ pub(crate) fn report(frames: f64) {
         crate::pipeline::skip_report(frames);
         crate::descriptor::host::pass_split_report(frames);
         if let Some(text) = larp_tracy::locks::boost_report(frames) {
-            tracing::info!("bandaid lock boosts (LARP_LOCK_BOOST=1), a frame: {text}");
+            tracing::info!("larp-Tepes lock boosts (LARP_LOCK_BOOST=1), a frame: {text}");
         }
         {
             let made: Vec<String> =
                 MADE.iter().zip(MADE_KINDS).map(|(n, kind)| format!("{kind} {:.2}", n.swap(0, Relaxed) as f64 / frames)).collect();
-            tracing::info!("bandaid host objects made (LARP_PAR_WAITS), a frame: {}", made.join("; "));
+            tracing::info!("larp-Tepes host objects made (LARP_PAR_WAITS), a frame: {}", made.join("; "));
         }
         if let Some(text) = larp_tracy::insn::report(frames) {
-            tracing::info!("bandaid console instructions (LARP_PAR_INSN=1), over {frames:.0} frames: {text}");
+            tracing::info!("larp-Tepes console instructions (LARP_PAR_INSN=1), over {frames:.0} frames: {text}");
         }
         if let Some(text) = null_views_report() {
-            tracing::info!("bandaid buffer views left null (LARP_PAR_WAITS), since the start: {text}");
+            tracing::info!("larp-Tepes buffer views left null (LARP_PAR_WAITS), since the start: {text}");
         }
         if let Some(text) = larp_tracy::insn::loops_report() {
-            tracing::info!("bandaid zeroing loops (LARP_PATCH_CLZERO=1): {text}");
+            tracing::info!("larp-Tepes zeroing loops (LARP_PATCH_CLZERO=1): {text}");
         }
         if let Some(text) = larp_tracy::writable::report(frames) {
-            tracing::info!("bandaid writable record (LARP_INSN_RECORD=1), over {frames:.0} frames: {text}");
+            tracing::info!("larp-Tepes writable record (LARP_INSN_RECORD=1), over {frames:.0} frames: {text}");
         }
         if let Some(text) = larp_tracy::vq::report(frames) {
-            tracing::info!("bandaid VirtualQuery (LARP_PAR_VQ=1), over {frames:.0} frames: {text}");
+            tracing::info!("larp-Tepes VirtualQuery (LARP_PAR_VQ=1), over {frames:.0} frames: {text}");
         }
         if !us.is_empty() {
             us.sort_unstable();
             let at = |p: f64| us[((us.len() as f64 * p) as usize).min(us.len() - 1)] as f64 / 1000.0;
             let median = at(0.5);
             tracing::info!(
-                "bandaid frames (LARP_PAR_WAITS), present to present over {} frames: median {:.2} ms, 90th {:.2}, 99th {:.2},                  longest {:.2}; over twice the median: {}",
+                "larp-Tepes frames (LARP_PAR_WAITS), present to present over {} frames: median {:.2} ms, 90th {:.2}, 99th {:.2},                  longest {:.2}; over twice the median: {}",
                 us.len(),
                 median,
                 at(0.9),
@@ -1225,7 +1225,7 @@ pub(crate) fn report(frames: f64) {
     let at: Vec<String> = WAIT_AT.iter().map(|a| format!("{:.1}", a.swap(0, Relaxed) as f64 / 1e6 / frames)).collect();
     let to_reset = (TO_RESET[0].swap(0, Relaxed) as f64, TO_RESET[1].swap(0, Relaxed) as f64);
     tracing::info!(
-        "bandaid waits (LARP_PAR_WAITS), per frame over {frames:.0} frames: waits for submissions sent ahead to land: {}; their \
+        "larp-Tepes waits (LARP_PAR_WAITS), per frame over {frames:.0} frames: waits for submissions sent ahead to land: {}; their \
          ms by the millisecond after the present they began at: {}; from a present's beginning to the first list reset after it \
          {:.2} ms on average",
         if waits.is_empty() { "none".to_owned() } else { waits.join("; ") },
@@ -1253,7 +1253,7 @@ pub(crate) fn report(frames: f64) {
             })
             .collect();
         tracing::info!(
-            "bandaid executes (LARP_PAR_WAITS), the title's ExecuteCommandLists by their number in the frame, times as ms after              the present before on average: {}",
+            "larp-Tepes executes (LARP_PAR_WAITS), the title's ExecuteCommandLists by their number in the frame, times as ms after              the present before on average: {}",
             if rows.is_empty() { "none".to_owned() } else { rows.join("; ") },
         );
     }
@@ -1265,7 +1265,7 @@ pub(crate) fn report(frames: f64) {
         };
         let (ran, unsent, sent) = (row(0), row(1), row(2));
         tracing::info!(
-            "bandaid card (LARP_PAR_WAITS), the graphics queue by the millisecond after the present before, ms a frame in each \
+            "larp-Tepes card (LARP_PAR_WAITS), the graphics queue by the millisecond after the present before, ms a frame in each \
              (the 48th has all later): a list ran ({:.2} in all): {}; no submission sent ({:.2}): {}; a sent submission not begun \
              ({:.2}): {}; not placed {:.2} ms a frame",
             ran.0,
@@ -1287,7 +1287,7 @@ pub(crate) fn report(frames: f64) {
             })
             .collect();
         tracing::info!(
-            "bandaid card stood (LARP_PAR_WAITS), the graphics queue's \"a sent submission not begun\" by what was put on the \
+            "larp-Tepes card stood (LARP_PAR_WAITS), the graphics queue's \"a sent submission not begun\" by what was put on the \
              queue ahead of that submission, ms a frame in all and by the millisecond after the present before (the 48th has all \
              later): {}",
             if stood.is_empty() { "none".to_owned() } else { stood.join("; ") },
@@ -1308,7 +1308,7 @@ pub(crate) fn report(frames: f64) {
         let pass: Vec<f64> = HEAP_PASS.iter().map(|a| a.swap(0, Relaxed) as f64).collect();
         let passes = pass[0].max(1.0);
         tracing::info!(
-            "bandaid heap pass (LARP_PAR_WAITS), the pass over the heap's buffer views: {:.2} a frame, begun at ms {:.1} after              the present on average, {:.2} ms each ({:.2} of them the looks at the slots), {:.0} slots looked at and {:.0} spans refreshed each; records of view slots              written by the millisecond after the present (the 48th has all later): {}",
+            "larp-Tepes heap pass (LARP_PAR_WAITS), the pass over the heap's buffer views: {:.2} a frame, begun at ms {:.1} after              the present on average, {:.2} ms each ({:.2} of them the looks at the slots), {:.0} slots looked at and {:.0} spans refreshed each; records of view slots              written by the millisecond after the present (the 48th has all later): {}",
             pass[0] / frames,
             pass[1] / 1000.0 / passes,
             pass[2] / 1000.0 / passes,
@@ -1324,7 +1324,7 @@ pub(crate) fn report(frames: f64) {
             };
             if l[6..14].iter().sum::<f64>() > 0.0 {
                 tracing::info!(
-                    "bandaid heap looks (LARP_PAR_WAITS), the heap pass's looks at the slots, a frame: {:.0} looks; named by: {}; {:.0} \
+                    "larp-Tepes heap looks (LARP_PAR_WAITS), the heap pass's looks at the slots, a frame: {:.0} looks; named by: {}; {:.0} \
                      found the kept pick as it was (same copy, range, watched memory and entry), {:.0} found the slot made from its \
                      record already ({:.2} of those with another pick than the kept one); the pass's own making put {:.0} slots back among the written (the next pass looks at them again); \
                      by what the slot holds: {}; ms a frame: {}; after the looks, ms a frame: the copies' spans gathered {:.3}, the copies asked to refresh over them {:.3}",
@@ -1342,7 +1342,7 @@ pub(crate) fn report(frames: f64) {
             }
         }
         tracing::info!(
-            "bandaid submit (LARP_PAR_WAITS), the submissions inside the title's executes by stage, ms a frame: {}",
+            "larp-Tepes submit (LARP_PAR_WAITS), the submissions inside the title's executes by stage, ms a frame: {}",
             if stages.is_empty() { "none".to_owned() } else { stages.join("; ") },
         );
         let by: Vec<String> = STAGE_BY
@@ -1361,7 +1361,7 @@ pub(crate) fn report(frames: f64) {
             .collect();
         if !by.is_empty() {
             tracing::info!(
-                "bandaid submit by execute (LARP_PAR_WAITS), the stages of the submit line by the execute of the frame they were in, ms a frame: {}",
+                "larp-Tepes submit by execute (LARP_PAR_WAITS), the stages of the submit line by the execute of the frame they were in, ms a frame: {}",
                 by.join("; ")
             );
         }
@@ -1390,7 +1390,7 @@ pub(crate) fn report(frames: f64) {
             .collect();
         if !sends.is_empty() {
             tracing::info!(
-                "bandaid sends (LARP_PAR_WAITS), the parts of the sends ahead of the submissions by the execute they were in, ms a frame \
+                "larp-Tepes sends (LARP_PAR_WAITS), the parts of the sends ahead of the submissions by the execute they were in, ms a frame \
                  (things handled a frame, their KiB a frame): {}",
                 sends.join("; ")
             );
@@ -1402,7 +1402,7 @@ pub(crate) fn report(frames: f64) {
         crate::queue::batch_line(frames);
         span_line();
         tracing::info!(
-            "bandaid lists (LARP_PAR_WAITS), a frame: {:.1} lists from their reset to their close on the same thread {:.2} ms \
+            "larp-Tepes lists (LARP_PAR_WAITS), a frame: {:.1} lists from their reset to their close on the same thread {:.2} ms \
              summed; by the millisecond after the present (the 48th has all later): resets: {}; closes: {}",
             spans.1,
             spans.0,
@@ -1432,7 +1432,7 @@ pub(crate) fn report(frames: f64) {
         })
         .collect();
     tracing::info!(
-        "bandaid threads (LARP_PAR_WAITS), a frame: {recording} threads reset lists; those that execute, present or wait for \
+        "larp-Tepes threads (LARP_PAR_WAITS), a frame: {recording} threads reset lists; those that execute, present or wait for \
          flights: {}",
         if executing.is_empty() { "none".to_owned() } else { executing.join("; ") },
     );
@@ -1464,7 +1464,7 @@ pub(crate) fn report(frames: f64) {
     let before = PROCESS_100NS.swap(k + u, Relaxed);
     let process = if ok && before != 0 { (k + u).saturating_sub(before) } else { 0 };
     tracing::info!(
-        "bandaid processor (LARP_PAR_WAITS), ms of processor time a frame: the process {:.1}; {} threads that reset          lists {:.1} (the most on one {:.1}); {} that execute or present {:.1}; {} translating threads {:.1} (the most          on one {:.1}); all else {:.1}",
+        "larp-Tepes processor (LARP_PAR_WAITS), ms of processor time a frame: the process {:.1}; {} threads that reset          lists {:.1} (the most on one {:.1}); {} that execute or present {:.1}; {} translating threads {:.1} (the most          on one {:.1}); all else {:.1}",
         ms(process),
         recorders.0,
         ms(recorders.1),
@@ -1716,5 +1716,5 @@ pub(crate) fn span_line() {
             by.join(" ")
         ));
     }
-    tracing::info!("bandaid span (LARP_PAR_SPAN), threads on average over {total} samples: {}", parts.join("; "));
+    tracing::info!("larp-Tepes span (LARP_PAR_SPAN), threads on average over {total} samples: {}", parts.join("; "));
 }

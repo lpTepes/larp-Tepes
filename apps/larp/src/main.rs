@@ -25,7 +25,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
 #[command(
-    name = "bandaid",
+    name = "larp-Tepes",
     version,
     about = "Run an Xbox Series title natively on Windows"
 )]
@@ -165,7 +165,7 @@ fn pgo_writer() {
     });
 }
 
-/// The switches a plain `bandaid.exe run <exe> --execute` starts with (see README.md, "Default switches").
+/// The switches a plain `tepes.exe run <exe> --execute` starts with (see README.md, "Default switches").
 /// Each is set only if the environment does not name it already, so a value set by the user wins; a
 /// value set to the empty string or to `off` turns the default off (the variable is then removed, as if
 /// it had never been set).
@@ -224,10 +224,10 @@ const PIPE_PRELOAD_FILE: &str = "used-pipelines.txt";
 /// Sets [`DEFAULT_SWITCHES`] and `LARP_PIPE_PRELOAD` ([`PIPE_PRELOAD_FILE`]) in this process's
 /// environment, as described there.
 fn default_switches() {
-    // bandaid (measurement): `bandaid-env.txt` beside the program, one `NAME=value` a line, set first.
+    // bandaid (measurement): `tepes-env.txt` beside the program, one `NAME=value` a line, set first.
     // For a profiler that starts the program without passing it the launcher's environment (Nsight's
     // GPU Trace); the measuring launcher writes the file and deletes it when the run ends.
-    if let Some(file) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("bandaid-env.txt")))
+    if let Some(file) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("tepes-env.txt")))
         && let Ok(text) = std::fs::read_to_string(&file)
     {
         for line in text.lines() {

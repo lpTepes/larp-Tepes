@@ -515,7 +515,7 @@ mod help {
                 continue;
             }
             tracing::info!(
-                "bandaid storage waits (LARP_STORAGE_HELP=1), a frame: {:.2} title waits at a status entry, {:.2} ms \
+                "larp-Tepes storage waits (LARP_STORAGE_HELP=1), a frame: {:.2} title waits at a status entry, {:.2} ms \
                  waited; {:.2} reads run by the waiting thread, {:.2} workers raised while waited for; since the start (LARP_STORAGE_SPLIT=1) {} of {} worker reads run raised; (LARP_STORAGE_WAKE=1) {} sleeps taken, {} of them ended by the write",
                 v[0] / frames,
                 v[1] / 1e3 / frames,
@@ -1699,7 +1699,7 @@ fn inflate_report() {
         })
         .collect();
     tracing::info!(
-        "bandaid inflate (LARP_INFLATE): zlib_rs {}; libdeflate {}; compared since the start {}, differing {}; compressed \
+        "larp-Tepes inflate (LARP_INFLATE): zlib_rs {}; libdeflate {}; compared since the start {}, differing {}; compressed \
          file requests decoded {:.1} MB a second, of them repeats of one in the last 60 s / 2 GB {:.1} MB a second; one \
          stream in 16 timed twice: {}",
         line(0),

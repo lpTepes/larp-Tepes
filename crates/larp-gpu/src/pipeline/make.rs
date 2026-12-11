@@ -561,7 +561,7 @@ fn skip_ended(p: &Pending) {
 /// bandaid (`LARP_PAR_WAITS`, `crate::parwaits::report`): the skips since the last line, over `frames` frames.
 pub(crate) fn skip_report(frames: f64) {
     if first_draw() {
-        tracing::info!(made_at_once = FIRST_DRAWN.load(Ordering::Relaxed), "bandaid pipelines created in play, so far (LARP_FIRST_DRAW=1)");
+        tracing::info!(made_at_once = FIRST_DRAWN.load(Ordering::Relaxed), "larp-Tepes pipelines created in play, so far (LARP_FIRST_DRAW=1)");
     }
     if (!pipe_skip() && !compile_async()) || frames <= 0.0 {
         return;
@@ -570,7 +570,7 @@ pub(crate) fn skip_report(frames: f64) {
     let mut missing = std::mem::take(&mut *MISSING.lock().unwrap_or_else(|e| e.into_inner()));
     missing.sort_unstable();
     tracing::info!(
-        "bandaid pipeline skips (LARP_PIPE_SKIP={}), over {frames:.0} frames: draws skipped {:.2} a frame ({:.2} of them writing depth or stencil), pipelines skipped for {:.0}; \
+        "larp-Tepes pipeline skips (LARP_PIPE_SKIP={}), over {frames:.0} frames: draws skipped {:.2} a frame ({:.2} of them writing depth or stencil), pipelines skipped for {:.0}; \
          of those made since, {} missing a median {} frames, the longest {}; waits that still happened, a frame: compute {:.3}, \
          depth or stencil {:.3}, stores {:.3}, not translated yet {:.3}, bake {:.3}",
         if compile_async() { "async" } else if pipe_skip_mode() == 2 { "wide" } else { "colour" },

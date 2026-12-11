@@ -583,7 +583,7 @@ mod ahead {
         *since = Some(now);
         let v: Vec<f64> = N.iter().map(|n| n.swap(0, Relaxed) as f64).collect();
         tracing::info!(
-            "bandaid reverb ahead (LARP_DSP_AHEAD=1): {:.0} blocks a second computed by the layer's thread ({:.1} us \
+            "larp-Tepes reverb ahead (LARP_DSP_AHEAD=1): {:.0} blocks a second computed by the layer's thread ({:.1} us \
              each), {:.1} a second late (computed at the stream's next submit)",
             v[0] / secs,
             if v[0] > 0.0 { v[2] / v[0] / 1e3 } else { 0.0 },
@@ -616,7 +616,7 @@ fn reverb_done(began: std::time::Instant) {
     *since = Some(now);
     let (n, ns) = (N[0].swap(0, Relaxed) as f64, N[1].swap(0, Relaxed) as f64);
     tracing::info!(
-        "bandaid reverb (LARP_PAR_WAITS): {:.0} convolution blocks a second, {:.1} us each, {:.2} ms of processor a second on the submitting thread",
+        "larp-Tepes reverb (LARP_PAR_WAITS): {:.0} convolution blocks a second, {:.1} us each, {:.2} ms of processor a second on the submitting thread",
         n / secs,
         if n > 0.0 { ns / n / 1e3 } else { 0.0 },
         ns / 1e6 / secs

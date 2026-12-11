@@ -251,7 +251,7 @@ fn classic_profile(custom: &HashMap<String, String>) -> bool {
         None => false,
         Some(v) => match v.as_str() {
             "classic" | "classic_pc" | "classic pc" | "classicpc" => true,
-            "" | "owner" | "default" | "custom" | "bandaid" => false,
+            "" | "owner" | "default" | "custom" | "bandaid" | "tepes" => false,
             _ => {
                 tracing::warn!("controls.ini: profile `{v}` is not classic or owner; the owner's keymap");
                 false
